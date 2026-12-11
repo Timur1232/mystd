@@ -1,0 +1,38 @@
+#ifndef _STRINGS_H_
+#define _STRINGS_H_
+
+#include <string.h>
+
+#include "allocator.h"
+#include "dynamic_array.h"
+
+typedef struct {
+    const char *data;
+    size_t count;
+} String_View;
+
+#define SV_FMT "%.*s"
+#define SV_ARG(sv) sv.count, sv.data
+
+#define sv_from_parts(cstr, count) (String_View){.data = (cstr), .count = (count)}
+#define SV_LIT(cstr_lit) sv_from_parts(cstr_lit, sizeof(cstr_lit))
+#define sv_from_cstr(cstr) sv_from_parts(cstr, strlen(cstr))
+
+typedef struct {
+    char *data;
+    size_t count;
+    size_t capacity;
+    Allocator allocator;
+} String_Builder;
+
+#define sb_to_sv(sb) sv_from_parts(sb.data, sb.count)
+
+#define sb_append da_append
+#define sb_pop da_pop
+#define sb_clear da_clear
+#define sb_free da_free
+
+#define sb_append_sv(sb, sv) da_append_arr(sb, (sv).data, (sv).count)
+#define sb_append_cstr(sb, cstr) da_append_arr(sb, cstr, strlen(cstr))
+
+#endif // _STRINGS_H_
