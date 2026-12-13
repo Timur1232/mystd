@@ -28,4 +28,6 @@ typedef i8 b8;
 typedef size_t usize;
 typedef ptrdiff_t isize;
 
+typedef i32 rune;
+
 #endif // _INTS_H_

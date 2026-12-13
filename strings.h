@@ -19,11 +19,12 @@ typedef struct {
 #define sv_from_cstr(cstr) sv_from_parts(cstr, strlen(cstr))
 
 typedef struct {
-    char *data;
-    size_t count;
-    size_t capacity;
-    Allocator allocator;
+    Dynamic_Array_Base base;
+    char *items;
 } String_Builder;
+
+#define sb_default() (String_Builder){ .base = da_base_default(char) }
+#define sb_with_allocator(allocator) (String_Builder){ .base = da_base_with_allocator(char, allocator) }
 
 #define sb_to_sv(sb) sv_from_parts(sb.data, sb.count)
 
@@ -32,7 +33,9 @@ typedef struct {
 #define sb_clear da_clear
 #define sb_free da_free
 
-#define sb_append_sv(sb, sv) da_append_arr(sb, (sv).data, (sv).count)
+#define sb_append_zero(sb) sb_append(sb, '\0')
+
+#define sb_append_sv(sb, sv) da_append_arr(sb, (sv).items, (sv).base.count)
 #define sb_append_cstr(sb, cstr) da_append_arr(sb, cstr, strlen(cstr))
 
 #endif // _STRINGS_H_

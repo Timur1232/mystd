@@ -26,7 +26,7 @@ void bit_matrix_print(Bit_Matrix m, bool new_line);
 
 
 #ifdef BIT_MATRIX_IMPLEMENTATION
-
+#undef BIT_MATRIX_IMPLEMENTATION
 
 isize bit_matrix_byte_count(Bit_Matrix m)
 {

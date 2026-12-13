@@ -38,38 +38,7 @@ Allocator allocator_arena(Arena_Allocator *arena);
 
 
 #ifdef ALLOCATOR_IMPLEMENTATION
-
-
-void *allocator_alloc(Allocator allocator, size_t size)
-{
-    Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = allocator_default().proc;
-    return allocator.proc(allocator.data, NULL, size, Allocation_Mode_Alloc);
-}
-
-
-void allocator_free(Allocator allocator, void *ptr)
-{
-    Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = allocator_default().proc;
-    allocator.proc(allocator.data, ptr, 0, Allocation_Mode_Free);
-}
-
-
-void *allocator_realloc(Allocator allocator, void *ptr, size_t size)
-{
-    Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = allocator_default().proc;
-    return allocator.proc(allocator.data, ptr, size, Allocation_Mode_Realloc);
-}
-
-
-void allocator_free_all(Allocator allocator)
-{
-    if (!allocator.proc) return;
-    allocator.proc(allocator.data, NULL, 0, Allocation_Mode_Free_All);
-}
-
+#undef ALLOCATOR_IMPLEMENTATION
 
 void *_default_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mode mode)
 {
@@ -84,6 +53,37 @@ void *_default_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mod
         return NULL;
     }
     return NULL;
+}
+
+
+void *allocator_alloc(Allocator allocator, size_t size)
+{
+    Allocator_Proc proc = allocator.proc;
+    if (!proc) proc = _default_allocator_proc;
+    return proc(allocator.data, NULL, size, Allocation_Mode_Alloc);
+}
+
+
+void allocator_free(Allocator allocator, void *ptr)
+{
+    Allocator_Proc proc = allocator.proc;
+    if (!proc) proc = _default_allocator_proc;
+    proc(allocator.data, ptr, 0, Allocation_Mode_Free);
+}
+
+
+void *allocator_realloc(Allocator allocator, void *ptr, size_t size)
+{
+    Allocator_Proc proc = allocator.proc;
+    if (!proc) proc = _default_allocator_proc;
+    return proc(allocator.data, ptr, size, Allocation_Mode_Realloc);
+}
+
+
+void allocator_free_all(Allocator allocator)
+{
+    if (!allocator.proc) return;
+    allocator.proc(allocator.data, NULL, 0, Allocation_Mode_Free_All);
 }
 
 
