@@ -65,6 +65,7 @@ Token_Type predict_token_type_by_start_char(char ch)
 }
 
 
+// TODO: Instead of searching for dot, it would be better to leave only integer token and detecting floats or integers in different bases on user side by expecting different tokens.
 void consume_number(Tokenizer *t, Token *token)
 {
     while (t->str.count > t->offset) {
@@ -127,6 +128,7 @@ bool tz_next(Tokenizer *t, Token *token)
 }
 
 
+// TODO: Make it consume char if it there
 b8 tz_expect_ch(Tokenizer *t, char ch)
 {
     if (!skip_white_space(t)) return false;
@@ -134,6 +136,7 @@ b8 tz_expect_ch(Tokenizer *t, char ch)
 }
 
 
+// TODO: Make it consume substring if it there
 b8 tz_expect_str(Tokenizer *t, String_View sv)
 {
     if (!skip_white_space(t)) return false;

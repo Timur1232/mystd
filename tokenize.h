@@ -8,7 +8,7 @@ typedef enum {
     Token_Type_None,
     Token_Type_Ident,
     Token_Type_Int,
-    Token_Type_Float,
+    Token_Type_Float, // TODO: Remove float type
     Token_Type_Spec,
     Token_Type_Count,
 } Token_Type;
