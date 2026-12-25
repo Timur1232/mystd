@@ -8,15 +8,17 @@
 
 typedef struct {
     const char *data;
-    size_t count;
+    isize count;
 } String_View;
 
 #define SV_FMT "%.*s"
 #define SV_ARG(sv) sv.count, sv.data
 
-#define sv_from_parts(cstr, count) (String_View){.data = (cstr), .count = (count)}
-#define SV_LIT(cstr_lit) sv_from_parts(cstr_lit, sizeof(cstr_lit))
+#define sv_from_parts(cstr, _count) (String_View){.data = (cstr), .count = (_count)}
+#define SV_LIT(cstr_lit) sv_from_parts(cstr_lit, sizeof(cstr_lit)-1) /* removing '\0' byte */
 #define sv_from_cstr(cstr) sv_from_parts(cstr, strlen(cstr))
+
+int sv_cmp(String_View sv1, String_View sv2);
 
 typedef struct {
     Dynamic_Array_Base base;
@@ -37,5 +39,10 @@ typedef struct {
 
 #define sb_append_sv(sb, sv) da_append_arr(sb, (sv).items, (sv).base.count)
 #define sb_append_cstr(sb, cstr) da_append_arr(sb, cstr, strlen(cstr))
+
+
+#ifdef STRINGS_IMPLEMENTATION
+#include "src/strings.c"
+#endif // STRINGS_IMPLEMENTATION
 
 #endif // _STRINGS_H_
