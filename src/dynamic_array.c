@@ -1,0 +1,68 @@
+#include "../dynamic_array.h"
+
+
+void da_grow_if_needed(void *da, isize target_capacity)
+{
+    Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
+    assert(da_base->item_size > 0);
+    void **items_ptr = da_get_items_ptr(da);
+    if (da_base->capacity < target_capacity) {
+        u64 bits_needed = next_pow2_u64(target_capacity);
+        if (1 << bits_needed < DA_DEFAULT_CAPACITY) {
+            da_base->capacity = DA_DEFAULT_CAPACITY;
+        } else {
+            da_base->capacity = 1 << bits_needed;
+        }
+        *items_ptr = allocator_realloc(da_base->allocator, *items_ptr, da_base->capacity * da_base->item_size);
+        assert(*items_ptr != NULL);
+    }
+}
+
+
+void da_append(void *da, void *item)
+{
+    da_append_arr(da, item, 1);
+}
+
+
+void da_append_arr(void *da, void *items, isize items_count)
+{
+    Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
+    assert(da_base->item_size > 0);
+    da_grow_if_needed(da, da_base->count+items_count);
+    void **items_ptr = da_get_items_ptr(da);
+    void *offset = *items_ptr + da_base->count * da_base->item_size;
+    memcpy(offset, items, items_count * da_base->item_size);
+    da_base->count += items_count;
+}
+
+
+void *da_pop_sized(void *da)
+{
+    Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
+    assert(da_base->count > 0);
+    assert(da_base->item_size > 0);
+    void **items_ptr = da_get_items_ptr(da);
+    void *last = *items_ptr + da_base->count * da_base->item_size;
+    da_base->count -= 1;
+    return last;
+}
+
+
+void da_clear(void *da)
+{
+    Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
+    da_base->count = 0;
+}
+
+
+void da_free(void *da)
+{
+    Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
+    assert(da_base->item_size > 0);
+    void **items_ptr = da_get_items_ptr(da);
+    allocator_free(da_base->allocator, *items_ptr);
+    da_base->count = 0;
+    da_base->capacity = 0;
+    *items_ptr = NULL;
+}
