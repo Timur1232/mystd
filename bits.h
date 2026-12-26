@@ -28,10 +28,7 @@ u32 next_pow2_u32(u32 x);
 u64 next_pow2_u64(u64 x);
 
 #ifdef BITS_IMPLEMENTATION
-#undef BITS_IMPLEMENTATION
-
-#include "src/bits.h"
-
+#include "src/bits.c"
 #endif // BITS_IMPLEMENTATION
 
 #endif // _BITS_H_

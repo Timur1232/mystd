@@ -1,3 +1,6 @@
+#ifndef _BITS_C_
+#define _BITS_C_
+
 #include "../bits.h"
 #include <assert.h>
 
@@ -37,3 +40,5 @@ u64 next_pow2_u64(u64 x)
     if (x <= 1) return 1;
     return 1ull << (64u - (uint)__builtin_clzll(x - 1));
 }
+
+#endif // _BITS_C_
