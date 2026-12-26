@@ -1,5 +1,9 @@
+#ifndef _TOKENIZE_C_
+#define _TOKENIZE_C_
+
 #include "../tokenize.h"
 #include <ctype.h>
+
 
 Tokenizer tz_create(String_View str)
 {
@@ -9,16 +13,22 @@ Tokenizer tz_create(String_View str)
 }
 
 
-bool tz_consume_char(Tokenizer *t)
+b8 tz_valid(Tokenizer *t)
 {
-    if (t->offset >= t->str.count) return false;
+    return t->offset < t->str.count;
+}
+
+
+char tz_consume_char(Tokenizer *t)
+{
+    if (!tz_valid(t)) return 0;
     t->current_column += 1;
     if (t->str.data[t->offset] == '\n') {
         t->current_line += 1;
         t->current_column = 0;
     }
     t->offset += 1;
-    return true;
+    return t->str.data[t->offset-1];
 }
 
 
@@ -31,7 +41,7 @@ int tz_consume_n_char(Tokenizer *t, int n)
 }
 
 
-bool skip_white_space(Tokenizer *t)
+b8 tz_skip_white_space(Tokenizer *t)
 {
     while (t->str.count > t->offset && isspace(t->str.data[t->offset])) {
         if (!tz_consume_char(t)) return false;
@@ -40,7 +50,7 @@ bool skip_white_space(Tokenizer *t)
 }
 
 
-bool isnum(char ch)
+b8 isnum(char ch)
 {
     return '0' <= ch && ch <= '9';
 }
@@ -49,41 +59,20 @@ bool isnum(char ch)
 /*
     a..z,A..Z,_ => Ident
     0..9        => Int
-    ascii       => Spec
-
-    Possible floats:
-        123.456 - can be determined after Int
-        .456    - can be determined after Spec ('.')
-        123.    - also after Int
+    rest ascii  => Spec
 */
 Token_Type predict_token_type_by_start_char(char ch)
 {
     if (isalpha(ch) || ch == '_') return Token_Type_Ident;
     if (isnum(ch))                return Token_Type_Int;
     if (isascii(ch))              return Token_Type_Spec;
-                                  return Token_Type_None;
+    return Token_Type_None;
 }
 
 
-// TODO: Instead of searching for dot, it would be better to leave only integer token and detecting floats or integers in different bases on user side by expecting different tokens.
-void consume_number(Tokenizer *t, Token *token)
+b8 tz_next(Tokenizer *t, Token *token)
 {
-    while (t->str.count > t->offset) {
-        if (t->str.data[t->offset] == '.') {
-            if (token->type == Token_Type_Float) break;
-            token->type = Token_Type_Float;
-        } else if (!isnum(t->str.data[t->offset])) {
-            break;
-        }
-        tz_consume_char(t);
-        token->str.count += 1;
-    }
-}
-
-
-bool tz_next(Tokenizer *t, Token *token)
-{
-    if (!skip_white_space(t)) return false;
+    if (!tz_skip_white_space(t)) return false;
 
     *token = (Token){0};
     token->str = sv_from_parts(t->str.data + t->offset, 1);
@@ -105,15 +94,17 @@ bool tz_next(Tokenizer *t, Token *token)
 
         case Token_Type_Int: {
             token->type = Token_Type_Int;
-            consume_number(t, token);
+            while (t->str.count > t->offset) {
+                if (!isnum(t->str.data[t->offset])) {
+                    break;
+                }
+                tz_consume_char(t);
+                token->str.count += 1;
+            }
         } break;
 
         case Token_Type_Spec: {
             token->type = Token_Type_Spec;
-            if (isnum(t->str.data[t->offset])) {
-                token->type = Token_Type_Float;
-                consume_number(t, token);
-            }
         } break;
 
         default: {
@@ -128,21 +119,34 @@ bool tz_next(Tokenizer *t, Token *token)
 }
 
 
-// TODO: Make it consume char if it there
-b8 tz_expect_ch(Tokenizer *t, char ch)
+char tz_peek_char(Tokenizer *t)
 {
-    if (!skip_white_space(t)) return false;
-    return t->str.data[t->offset] == ch;
+    return t->str.data[t->offset];
 }
 
 
-// TODO: Make it consume substring if it there
+b8 tz_expect_char(Tokenizer *t, char ch)
+{
+    if (tz_peek_char(t) == ch) {
+        tz_consume_char(t);
+        return true;
+    } else {
+        return false;
+    }
+}
+
+
 b8 tz_expect_str(Tokenizer *t, String_View sv)
 {
-    if (!skip_white_space(t)) return false;
+    if (!tz_skip_white_space(t)) return false;
     if (sv.count > t->str.count - t->offset) return false;
     String_View sv2 = sv_from_parts(t->str.data + t->offset, sv.count);
-    return sv_cmp(sv2, sv);
+    if (sv_cmp(sv2, sv) == 0) {
+        tz_consume_n_char(t, sv.count);
+        return true;
+    } else {
+        return false;
+    }
 }
 
 
@@ -151,9 +155,10 @@ const char *tz_token_type_name(Token_Type type)
     switch (type) {
     case Token_Type_Ident: return "Ident";
     case Token_Type_Int:   return "Int";
-    case Token_Type_Float: return "Float";
     case Token_Type_Spec:  return "Spec";
     case Token_Type_None:  return "None";
     default:               return "UNKNOWN";
     }
 }
+
+#endif // _TOKENIZE_C_

@@ -1,17 +1,27 @@
+// TODO: 1. Make new line charachter as token and make it parametrizable. E.g. a field in Tokenizer struct to toggle interpreting new lina as token or regular whitespace.
+// TODO: 2. Add savepoints to save current tokenizer position to revert to or to point to in messages. E.g save state at opening brace and point to it if no closing brace was found.
+// TODO: 3. Add helper functions to expect tokens.
+// TODO: 4. Add helper functions to parse strings, floats, integers like 0xffff and other popular constructs that would make parsing easier. Also it would be cool to have expect functions for them too.
+
 #ifndef _TOKENIZE_H_
 #define _TOKENIZE_H_
 
-#include "ints.h"
+// #ifdef TOKENIZE_IMPLEMENTATION
+// #   define STRINGS_IMPLEMENTATION
+// #endif // TOKENIZE_IMPLEMENTATION
+
 #include "strings.h"
+#include "ints.h"
+
 
 typedef enum {
     Token_Type_None,
     Token_Type_Ident,
     Token_Type_Int,
-    Token_Type_Float, // TODO: Remove float type
     Token_Type_Spec,
     Token_Type_Count,
 } Token_Type;
+
 
 typedef struct {
     String_View str;
@@ -29,23 +39,44 @@ typedef struct {
 } Token;
 
 
+// Use case: printf(TZ_POS_FMT": blah blah error warning", TZ_TOKEN_POS_ARG(&t, file_name));
+#define TZ_POS_FMT SV_FMT":%ld:%ld"
+#define TZ_TOKEN_POS_ARG(t, file_name) SV_ARG(file_name), (t)->token_line, (t)->token_column
+
+
 Tokenizer tz_create(String_View str);
 
-bool tz_next(Tokenizer *t, Token *token);
-b8 tz_expect_ch(Tokenizer *t, char ch);
+// Check if state of tokenizer is valid for further parsing. False doesn't mean error - it means that tokenizer reached the end of str
+b8 tz_valid(Tokenizer *t);
+
+// Consumes whitespace. Returns true if tokenizer has something after consumed whitespace, otherwise false.
+b8 tz_skip_white_space(Tokenizer *t);
+
+// Get next token. Will skip whitespace and consumes `token.str.count` bytes.
+b8 tz_next(Tokenizer *t, Token *token);
+
+// Check if passed char is there. If it is, then consumes it and returns true, otherwise doesn't do anything and returns false. Doesn't skip whitespace.
+b8 tz_expect_char(Tokenizer *t, char ch);
+
+// Check if passed string is there. If it is, then consumes it and returns true, otherwise doesn't do anything and returns false. Doesn't skip whitespace.
 b8 tz_expect_str(Tokenizer *t, String_View sv);
 
-// Returns true if was able to consume char, otherwise false.
-bool tz_consume_char(Tokenizer *t);
+// If was able to consume char, then returns consumed char, otherwise returns zero (0).
+char tz_consume_char(Tokenizer *t);
+
+// Returns current char. Doesn't consumes it. Doesn't skip whitespace.
+char tz_peek_char(Tokenizer *t);
 
 // Returns char count that was accually consumed.
 int tz_consume_n_char(Tokenizer *t, int n);
 
 const char *tz_token_type_name(Token_Type type);
 
+b8 isnum(char ch);
+
+
 #ifdef TOKENIZE_IMPLEMENTATION
 #include "src/tokenize.c"
 #endif // TOKENIZE_IMPLEMENTATION
-
 
 #endif // _TOKENIZE_H_
