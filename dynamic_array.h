@@ -19,6 +19,11 @@
 
 #include <string.h>
 
+// #ifdef DA_IMPLEMENTATION
+// #   define ALLOCATOR_IMPLEMENTATION
+// #   define BITS_IMPLEMENTATION
+// #endif // DA_IMPLEMENTATION
+
 #include "allocator.h"
 #include "bits.h"
 
@@ -51,8 +56,13 @@ typedef struct {
 #define da_base_default(item_type) da_base_with_allocator(item_type, allocator_default())
 
 void da_grow_if_needed(void *da, isize target_capacity);
-void da_append(void *da, void *item);
-void da_append_arr(void *da, void *items, isize items_count);
+
+// Returns pointer to added elem
+void *da_append(void *da, void *item);
+
+// Returns pointer to first added elem
+void *da_append_arr(void *da, void *items, isize items_count);
+
 void *da_pop(void *da);
 void da_clear(void *da);
 void da_free(void *da);
@@ -61,10 +71,7 @@ void da_free(void *da);
 
 
 #ifdef DA_IMPLEMENTATION
-#undef DA_IMPLEMENTATION
-
 #include "src/dynamic_array.c"
-
 #endif // DA_IMPLEMENTATION
 
 #endif // _DYNAMIC_ARRAY_H_

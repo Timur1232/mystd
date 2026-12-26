@@ -1,3 +1,6 @@
+#ifndef _DYNAMIC_ARRAY_C_
+#define _DYNAMIC_ARRAY_C_
+
 #include "../dynamic_array.h"
 
 
@@ -19,13 +22,13 @@ void da_grow_if_needed(void *da, isize target_capacity)
 }
 
 
-void da_append(void *da, void *item)
+void *da_append(void *da, void *item)
 {
-    da_append_arr(da, item, 1);
+    return da_append_arr(da, item, 1);
 }
 
 
-void da_append_arr(void *da, void *items, isize items_count)
+void *da_append_arr(void *da, void *items, isize items_count)
 {
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->item_size > 0);
@@ -34,6 +37,7 @@ void da_append_arr(void *da, void *items, isize items_count)
     void *offset = *items_ptr + da_base->count * da_base->item_size;
     memcpy(offset, items, items_count * da_base->item_size);
     da_base->count += items_count;
+    return offset;
 }
 
 
@@ -66,3 +70,5 @@ void da_free(void *da)
     da_base->capacity = 0;
     *items_ptr = NULL;
 }
+
+#endif // _DYNAMIC_ARRAY_C_
