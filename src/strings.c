@@ -1,4 +1,8 @@
+#ifndef _STRINGS_C_
+#define _STRINGS_C_
+
 #include "../strings.h"
+#include <string.h>
 
 int sv_cmp(String_View sv1, String_View sv2)
 {
@@ -13,3 +17,17 @@ int sv_cmp(String_View sv1, String_View sv2)
     if (sv2.count == 0)                   return *sv1.data;
     return *sv1.data - *sv2.data;
 }
+
+
+String_View sv_clone(String_View sv, Allocator allocator)
+{
+    String_View cloned = {0};
+    if (allocator.proc == NULL) return cloned;
+    cloned.count = sv.count;
+    char *data = allocator_alloc(allocator, sv.count);
+    memcpy(data, sv.data, sv.count);
+    cloned.data = data;
+    return cloned;
+}
+
+#endif // _STRINGS_C_

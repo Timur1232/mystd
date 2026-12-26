@@ -3,6 +3,11 @@
 
 #include <string.h>
 
+// #ifdef STRINGS_IMPLEMENTATION
+// #   define ALLOCATOR_IMPLEMENTATION
+// #   define DA_IMPLEMENTATION
+// #endif // STRINGS_IMPLEMENTATION
+
 #include "allocator.h"
 #include "dynamic_array.h"
 
@@ -12,13 +17,15 @@ typedef struct {
 } String_View;
 
 #define SV_FMT "%.*s"
-#define SV_ARG(sv) sv.count, sv.data
+#define SV_ARG(sv) (int)sv.count, sv.data
 
 #define sv_from_parts(cstr, _count) (String_View){.data = (cstr), .count = (_count)}
 #define SV_LIT(cstr_lit) sv_from_parts(cstr_lit, sizeof(cstr_lit)-1) /* removing '\0' byte */
 #define sv_from_cstr(cstr) sv_from_parts(cstr, strlen(cstr))
 
 int sv_cmp(String_View sv1, String_View sv2);
+
+String_View sv_clone(String_View sv, Allocator allocator);
 
 typedef struct {
     Dynamic_Array_Base base;
