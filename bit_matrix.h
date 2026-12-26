@@ -4,7 +4,12 @@
 #include <assert.h>
 #include <stdio.h>
 
+// #ifdef BIT_MATRIX_IMPLEMENTATION
+// #   define ALLOCATOR_IMPLEMENTATION
+// #endif // BIT_MATRIX_IMPLEMENTATION
+
 #include "allocator.h"
+
 #include "ints.h"
 
 // TODO: Rewrite using bits.h
@@ -26,10 +31,7 @@ void bit_matrix_print(Bit_Matrix m, bool new_line);
 
 
 #ifdef BIT_MATRIX_IMPLEMENTATION
-#undef BIT_MATRIX_IMPLEMENTATION
-
 #include "src/bit_matrix.c"
-
 #endif // BIT_MATRIX_IMPLEMENTATION
 
 #endif // _BIT_MATRIX_H_

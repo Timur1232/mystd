@@ -1,3 +1,6 @@
+#ifndef _BIT_MATRIX_C_
+#define _BIT_MATRIX_C_
+
 #include "../bit_matrix.h"
 
 
@@ -65,3 +68,5 @@ void bit_matrix_print(Bit_Matrix m, bool new_line)
     }
     if (new_line) printf("\n");
 }
+
+#endif // _BIT_MATRIX_C_
