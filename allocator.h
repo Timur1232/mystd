@@ -38,10 +38,7 @@ Allocator allocator_arena(Arena_Allocator *arena);
 
 
 #ifdef ALLOCATOR_IMPLEMENTATION
-#undef ALLOCATOR_IMPLEMENTATION
-
 #include "src/allocator.c"
-
 #endif // ALLOCATOR_IMPLEMENTATION
 
 #endif // _ALLOCATOR_H_

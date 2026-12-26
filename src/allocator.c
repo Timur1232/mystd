@@ -1,12 +1,17 @@
+#ifndef _ALLOCATOR_C_
+#define _ALLOCATOR_C_
+
 #include "../allocator.h"
 
 void *_default_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mode mode)
 {
+    (void)data;
     switch (mode) {
     case Allocation_Mode_Alloc:
         return malloc(size);
     case Allocation_Mode_Free:
         free(ptr);
+        break;
     case Allocation_Mode_Realloc:
         return realloc(ptr, size);
     case Allocation_Mode_Free_All:
@@ -66,6 +71,7 @@ void allocator_arena_init(Arena_Allocator *arena, void *buffer, size_t size)
 
 void *_arena_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mode mode)
 {
+    (void)ptr;
     Arena_Allocator *arena = (Arena_Allocator*)data;
     switch (mode) {
     case Allocation_Mode_Alloc:
@@ -93,3 +99,4 @@ Allocator allocator_arena(Arena_Allocator *arena)
 }
 
 
+#endif // _ALLOCATOR_C_
