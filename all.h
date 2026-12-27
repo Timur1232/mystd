@@ -1,5 +1,5 @@
-// ALL_IMPLEMENTATIONS will define *_IMPLEMENTAION macros for all modules
-#ifdef ALL_IMPLEMENTATIONS
+// ALL_IMPLEMENTATION will define *_IMPLEMENTAION macros for all modules
+#ifdef ALL_IMPLEMENTATION
 #   define ALLOCATOR_IMPLEMENTATION
 #   define BITS_IMPLEMENTATION
 #   define DA_IMPLEMENTATION
@@ -7,7 +7,7 @@
 #   define BIT_MATRIX_IMPLEMENTATION
 #   define TOKENIZE_IMPLEMENTATION
 #   define INI_IMPLEMENTATION
-#endif // ALL_IMPLEMENTATIONS
+#endif // ALL_IMPLEMENTATION
 
 #include "allocator.h"
 #include "bits.h"
