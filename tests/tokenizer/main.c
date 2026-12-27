@@ -1,11 +1,13 @@
-#define ALLOCATOR_IMPLEMENTATION
 #define DA_IMPLEMENTATION
-#define BITS_IMPLEMENTATION
+#define DA_DEPS_IMPLEMENTATION
 #include "../../dynamic_array.h"
 
 #define STRINGS_IMPLEMENTATION
+#define STRINGS_DEPS_IMPLEMENTATION
 #include "../../strings.h"
+
 #define TOKENIZE_IMPLEMENTATION
+#define TOKENIZE_DEPS_IMPLEMENTATION
 #include "../../tokenize.h"
 
 #include <stdio.h>

@@ -4,9 +4,10 @@
 #include <assert.h>
 #include <stdio.h>
 
-// #ifdef BIT_MATRIX_IMPLEMENTATION
-// #   define ALLOCATOR_IMPLEMENTATION
-// #endif // BIT_MATRIX_IMPLEMENTATION
+#ifdef BIT_MATRIX_DEPS_IMPLEMENTATION
+#   define ALLOCATOR_IMPLEMENTATION
+#   include "allocator.h"
+#endif // BIT_MATRIX_DEPS_IMPLEMENTATION
 
 #include "allocator.h"
 

@@ -4,10 +4,13 @@
 
 #include <string.h>
 
-// #ifdef STRINGS_IMPLEMENTATION
-// #   define ALLOCATOR_IMPLEMENTATION
-// #   define DA_IMPLEMENTATION
-// #endif // STRINGS_IMPLEMENTATION
+#ifdef STRINGS_DEPS_IMPLEMENTATION
+#   define ALLOCATOR_IMPLEMENTATION
+#   define DA_IMPLEMENTATION
+#   define DA_DEPS_IMPLEMENTATION
+#   include "allocator.h"
+#   include "dynamic_array.h"
+#endif // STRINGS_DEPS_IMPLEMENTATION
 
 #include "allocator.h"
 #include "dynamic_array.h"

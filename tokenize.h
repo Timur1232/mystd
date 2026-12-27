@@ -5,9 +5,11 @@
 #ifndef _TOKENIZE_H_
 #define _TOKENIZE_H_
 
-// #ifdef TOKENIZE_IMPLEMENTATION
-// #   define STRINGS_IMPLEMENTATION
-// #endif // TOKENIZE_IMPLEMENTATION
+#ifdef TOKENIZE_IMPLEMENTATION
+#   define STRINGS_IMPLEMENTATION
+#   define STRINGS_DEPS_IMPLEMENTATION
+#   include "strings.h"
+#endif // TOKENIZE_IMPLEMENTATION
 
 #include "strings.h"
 #include "ints.h"

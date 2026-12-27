@@ -36,10 +36,12 @@
 
 #include <string.h>
 
-// #ifdef DA_IMPLEMENTATION
-// #   define ALLOCATOR_IMPLEMENTATION
-// #   define BITS_IMPLEMENTATION
-// #endif // DA_IMPLEMENTATION
+#ifdef DA_DEPS_IMPLEMENTATION
+#   define ALLOCATOR_IMPLEMENTATION
+#   define BITS_IMPLEMENTATION
+#   include "allocator.h"
+#   include "bits.h"
+#endif // DA_DEPS_IMPLEMENTATION
 
 #include "allocator.h"
 #include "bits.h"

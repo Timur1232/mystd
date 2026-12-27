@@ -3,12 +3,23 @@
 
 #include <stdio.h>
 
-// #ifdef INI_IMPLEMENTATION
-// #   define TOKENIZE_IMPLEMENTATION
-// #   define ALLOCATOR_IMPLEMENTATION
-// #   define DA_IMPLEMENTATION
-// #   define STRINGS_IMPLEMENTATION
-// #endif // INI_IMPLEMENTATION
+#ifdef INI_DEPS_IMPLEMENTATION
+#   define TOKENIZE_IMPLEMENTATION
+#   define TOKENIZE_DEPS_IMPLEMENTATION
+
+#   define ALLOCATOR_IMPLEMENTATION
+
+#   define DA_IMPLEMENTATION
+#   define DA_DEPS_IMPLEMENTATION
+
+#   define STRINGS_IMPLEMENTATION
+#   define STRINGS_DEPS_IMPLEMENTATION
+
+#   include "tokenize.h"
+#   include "allocator.h"
+#   include "dynamic_array.h"
+#   include "strings.h"
+#endif // INI_DEPS_IMPLEMENTATION
 
 #include "dynamic_array.h"
 #include "allocator.h"
