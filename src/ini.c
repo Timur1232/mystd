@@ -60,13 +60,12 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
         allocator = allocator_default();
         ini->base.allocator = allocator;
     }
-    Tokenizer t = tz_create(str);
+    TZ_Tokenizer t = tz_create(str);
     String_View current_section_name = {0};
     isize current_section_index = -1;
     while (tz_valid(&t)) {
-        if (!tz_skip_white_space(&t)) break;
-        Token key_token = {0};
-        if (tz_expect_char(&t, '[')) { // Parse section name
+        TZ_Token key_token = {0};
+        if (tz_expect_char(&t, '[', .skip_ws = true)) { // Parse section name
             String_View section_name = {
                 .count = 0,
                 .data = t.str.data + t.offset,
@@ -100,17 +99,16 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
                 current_section_index = existing_section_index;
             }
         } else if (tz_next(&t, &key_token)) { // Parse key & value
-            if (key_token.type != Token_Type_Ident) {
+            if (key_token.type != TZ_Token_Type_Ident) {
                 fprintf(stderr, TZ_POS_FMT": Expected identifier as key, but found `"SV_FMT"`.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(key_token.str));
                 return false;
             }
-            tz_skip_white_space(&t);
-            if (!tz_expect_char(&t, '=')) {
+            if (!tz_expect_char(&t, '=', .skip_ws = true)) {
                 fprintf(stderr, TZ_POS_FMT": Expected '=' after key.\n", TZ_TOKEN_POS_ARG(&t, file_name));
                 return false;
             }
 
-            Token value_token = {0};
+            TZ_Token value_token = {0};
             if (!tz_next(&t, &value_token)) {
                 fprintf(stderr, TZ_POS_FMT": Expected value.\n", TZ_TOKEN_POS_ARG(&t, file_name));
                 return false;
@@ -118,18 +116,18 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
 
             String_View value = value_token.str;
 
-            if (value_token.type == Token_Type_Spec && value_token.str.data[0] == '"') {
+            if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '"') {
                 value.data = value_token.str.data + 1;
                 value.count = 0;
                 for (char ch = tz_consume_char(&t); ch && ch != '"'; ch = tz_consume_char(&t)) {
                     value.count += 1;
                 }
-            } else if (value_token.type == Token_Type_Spec && value_token.str.data[0] == '.') {
+            } else if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '.') {
                 if (isnum(tz_peek_char(&t))) {
                     tz_next(&t, &value_token);
                     value.count += value_token.str.count;
                 }
-            } else if (value_token.type == Token_Type_Int) {
+            } else if (value_token.type == TZ_Token_Type_Int) {
                 if (tz_expect_char(&t, '.')) {
                     value.count += 1;
                     if (isnum(tz_peek_char(&t))) {
@@ -137,7 +135,7 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
                         value.count += value_token.str.count;
                     }
                 }
-            } else if (value_token.type != Token_Type_Ident) {
+            } else if (value_token.type != TZ_Token_Type_Ident) {
                 fprintf(stderr, TZ_POS_FMT": WARNING: Unknown value format. Reading everything until EOL.\n", TZ_TOKEN_POS_ARG(&t, file_name));
                 for (char ch = tz_consume_char(&t); ch && ch != '\n'; ch = tz_consume_char(&t)) {
                     value.count += 1;
