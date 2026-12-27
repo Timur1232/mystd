@@ -1,15 +1,14 @@
-// TODO: 2. Add savepoints to save current tokenizer position to revert to or to point to in messages. E.g save state at opening brace and point to it if no closing brace was found.
 // TODO: 3. Add helper functions to expect tokens.
 // TODO: 4. Add helper functions to parse strings, floats, integers like 0xffff and other popular constructs that would make parsing easier. Also it would be cool to have expect functions for them too.
 
 #ifndef _TOKENIZE_H_
 #define _TOKENIZE_H_
 
-#ifdef TOKENIZE_IMPLEMENTATION
+#ifdef TOKENIZE_DEPS_IMPLEMENTATION
 #   define STRINGS_IMPLEMENTATION
 #   define STRINGS_DEPS_IMPLEMENTATION
 #   include "strings.h"
-#endif // TOKENIZE_IMPLEMENTATION
+#endif // TOKENIZE_DEPS_IMPLEMENTATION
 
 #include "strings.h"
 #include "ints.h"

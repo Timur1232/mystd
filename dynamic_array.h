@@ -62,10 +62,10 @@
 // } Your_DA;
 // ```
 typedef struct {
+    Allocator allocator;
     usize item_size;
     isize count;
     isize capacity;
-    Allocator allocator;
 } Dynamic_Array_Base;
 
 
