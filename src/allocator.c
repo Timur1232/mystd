@@ -7,15 +7,19 @@ void *_default_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mod
 {
     (void)data;
     switch (mode) {
-    case Allocation_Mode_Alloc:
-        return malloc(size);
-    case Allocation_Mode_Free:
-        free(ptr);
-        break;
-    case Allocation_Mode_Realloc:
-        return realloc(ptr, size);
-    case Allocation_Mode_Free_All:
-        return NULL;
+        case Allocation_Mode_Alloc: {
+            return malloc(size);
+        } break;
+        case Allocation_Mode_Free: {
+            free(ptr);
+        } break;
+        case Allocation_Mode_Realloc: {
+            return realloc(ptr, size);
+        } break;
+        case Allocation_Mode_Free_All: {
+            return NULL;
+        } break;
+        default: break;
     }
     return NULL;
 }
@@ -74,17 +78,22 @@ void *_arena_allocator_proc(void *data, void *ptr, size_t size, Allocation_Mode 
     (void)ptr;
     Arena_Allocator *arena = (Arena_Allocator*)data;
     switch (mode) {
-    case Allocation_Mode_Alloc:
-        void *memory = arena->base + arena->count;
-        arena->count += size;
-        assert(arena->count <= arena->allocated && "Not enough memory in arena");
-        return memory;
-    case Allocation_Mode_Free:
-        return NULL;
-    case Allocation_Mode_Realloc:
-        return NULL;
-    case Allocation_Mode_Free_All:
-        arena->count = 0;
+        case Allocation_Mode_Alloc: {
+            void *memory = arena->base + arena->count;
+            arena->count += size;
+            assert(arena->count <= arena->allocated && "Not enough memory in arena");
+            return memory;
+        } break;
+        case Allocation_Mode_Free: {
+            return NULL;
+        } break;
+        case Allocation_Mode_Realloc: {
+            return NULL;
+        } break;
+        case Allocation_Mode_Free_All: {
+            arena->count = 0;
+        } break;
+        default: break;
     }
     return NULL;
 }

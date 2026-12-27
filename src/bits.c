@@ -35,6 +35,7 @@ u32 next_pow2_u32(u32 x)
     return 1u << (32u - (uint)__builtin_clz(x - 1));
 }
 
+// TODO: Change __builtin* to my aliaces
 u64 next_pow2_u64(u64 x)
 {
     if (x <= 1) return 1;
