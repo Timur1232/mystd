@@ -11,7 +11,9 @@
 // } Your_DA
 // ```
 //
-// Field names doesn't matter due to type punning.
+// Field name of base doesn't matter due to type punning. But name for items
+// should be `items` because it used in `da_init_default` and
+// `da_init_with_allocator`.
 //
 // You can add any field after required:
 // ```c
@@ -24,11 +26,11 @@
 //
 // To initialize dynamic array you need initialize base with, at least,
 // `.item_size` in bytes. `allocator` field can be zero -- all procedures will
-// then use the default allocator. Use `da_base_default` or
-// `da_base_with_allocator` macro like this:
+// then use the default allocator. Use `da_init_default` or
+// `da_init_with_allocator` macro like this:
 // ```c
 // My_DA da = {0};
-// da_base_default(&da);
+// da_init_default(&da);
 // ```
 //
 #ifndef _DYNAMIC_ARRAY_H_
@@ -66,25 +68,54 @@ typedef struct {
 } Dynamic_Array_Base;
 
 
-// Initialize dynamic array with provided allocator. 
+// Create Dynamic_Array_Base with provided allocator.
+//
+// Use if pointer to stored items not called `items`. If it is, then use `da_init_with_allocator`.
 //
 // Example:
 // ```c
 // Allocator allocator = ...;
 // ...
 // My_DA da = {0};
-// da_base_with_allocator(&da, allocator);
+// da.base = da_base_with_allocator(sizeof(*da.elems), allocator);
 // ```
-#define da_base_with_allocator(da, _allocator) ((da)->base = (Dynamic_Array_Base){ .item_size = sizeof(*(da)->items), .allocator = (_allocator) })
+#define da_base_with_allocator(_item_size, _allocator) ((Dynamic_Array_Base){.item_size = _item_size, .allocator = _allocator})
 
-// Initialize dynamic array with default allocator.
+// Create Dynamic_Array_Base with default allocator.
+//
+// Use if pointer to stored items not called `items`. If it is, then use `da_init_default`.
 //
 // Example:
 // ```c
 // My_DA da = {0};
-// da_base_default(&da);
+// da.base = da_base_default(sizeof(*da.elems));
 // ```
-#define da_base_default(da) da_base_with_allocator(da, allocator_default())
+#define da_base_default(_item_size) da_base_with_allocator(_item_size, allocator_default())
+
+// Initialize dynamic array with provided allocator.
+//
+// NOTE: Only works if pointer to stored items called `items`. If it not, then
+// use `da_base_with_allocator`.
+//
+// Example:
+// ```c
+// Allocator allocator = ...;
+// ...
+// My_DA da = {0};
+// da_init_with_allocator(&da, allocator);
+// ```
+#define da_init_with_allocator(da, _allocator) ((da)->base = da_base_with_allocator(sizeof(*(da)->items), _allocator))
+
+// Initialize dynamic array with default allocator.
+//
+// NOTE: Only works if pointer to stored items called `items`.
+//
+// Example:
+// ```c
+// My_DA da = {0};
+// da_init_default(&da);
+// ```
+#define da_init_default(da) da_init_with_allocator(da, allocator_default())
 
 // Grow memory to at least `target_capacity`.
 void da_grow_if_needed(void *da, isize target_capacity);
