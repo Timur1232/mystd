@@ -11,7 +11,7 @@
 void ini_init(Ini_Config *ini, Allocator allocator)
 {
     *ini = (Ini_Config){0};
-    ini->base = da_base_with_allocator(Ini_Section, allocator);
+    da_base_with_allocator(ini, allocator);
 }
 
 
@@ -90,7 +90,7 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
             isize existing_section_index = ini_find_section_index(ini, section_name);
             if (existing_section_index < 0) {
                 Ini_Section section = {0};
-                section.base = da_base_with_allocator(Ini_Elem, allocator);
+                da_base_with_allocator(&section, allocator);
                 section.name = sv_clone(section_name, allocator);
                 assert(section.name.data != NULL);
                 current_section_index = ini->base.count;
