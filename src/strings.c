@@ -2,7 +2,6 @@
 #define _STRINGS_C_
 
 #include "../strings.h"
-#include <string.h>
 
 int sv_cmp(String_View sv1, String_View sv2)
 {
@@ -29,5 +28,12 @@ String_View sv_clone(String_View sv, Allocator allocator)
     cloned.data = data;
     return cloned;
 }
+
+
+void sv_destroy(String_View sv, Allocator allocator)
+{
+    allocator_free(allocator, (void*)sv.data);
+}
+
 
 #endif // _STRINGS_C_

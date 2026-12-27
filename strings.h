@@ -30,6 +30,7 @@ typedef struct {
 int sv_cmp(String_View sv1, String_View sv2);
 
 String_View sv_clone(String_View sv, Allocator allocator);
+void sv_destroy(String_View sv, Allocator allocator);
 
 typedef struct {
     Dynamic_Array_Base base;
