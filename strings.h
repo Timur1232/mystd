@@ -1,3 +1,4 @@
+// TODO: Decrease amount of macros
 #ifndef _STRINGS_H_
 #define _STRINGS_H_
 
@@ -32,20 +33,36 @@ typedef struct {
     char *items;
 } String_Builder;
 
-#define sb_default() (String_Builder){ .base = da_base_default(char) }
-#define sb_with_allocator(allocator) (String_Builder){ .base = da_base_with_allocator(char, allocator) }
+// Initialize sb with provided allocator.
+// ```c
+// Allocator allocator = ...;
+// ...
+// String_Builder sb = {0};
+// sb_with_allocator(&sb, allocator);
+// ```
+#define sb_with_allocator(sb, allocator) da_base_with_allocator(sb, allocator)
 
-#define sb_to_sv(sb) sv_from_parts(sb.data, sb.count)
+// Initialize sb with default allocator.
+// ```c
+// String_Builder sb = {0};
+// sb_default(&sb);
+// ```
+#define sb_default(sb) da_base_default(sb)
+
+#define sb_to_sv(sb) sv_from_parts((sb)->base.data, (sb)->base.count)
 
 #define sb_append da_append
 #define sb_pop da_pop
 #define sb_clear da_clear
 #define sb_free da_free
 
-#define sb_append_zero(sb) sb_append(sb, '\0')
+#define sb_append_zero(sb) do { \
+        char __zero_ = '\0'; \
+        sb_append(sb, &__zero_); \
+    } while (0)
 
-#define sb_append_sv(sb, sv) da_append_arr(sb, (sv).items, (sv).base.count)
-#define sb_append_cstr(sb, cstr) da_append_arr(sb, cstr, strlen(cstr))
+#define sb_append_sv(sb, sv) da_append_arr((sb), (sv).items, (sv).base.count)
+#define sb_append_cstr(sb, cstr) da_append_arr((sb), (cstr), strlen((cstr)))
 
 
 #ifdef STRINGS_IMPLEMENTATION
