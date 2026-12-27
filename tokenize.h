@@ -1,4 +1,3 @@
-// TODO: 1. Make new line charachter as token and make it parametrizable. E.g. a field in Tokenizer struct to toggle interpreting new lina as token or regular whitespace.
 // TODO: 2. Add savepoints to save current tokenizer position to revert to or to point to in messages. E.g save state at opening brace and point to it if no closing brace was found.
 // TODO: 3. Add helper functions to expect tokens.
 // TODO: 4. Add helper functions to parse strings, floats, integers like 0xffff and other popular constructs that would make parsing easier. Also it would be cool to have expect functions for them too.
@@ -15,11 +14,12 @@
 
 
 typedef enum {
-    Token_Type_None,
+    Token_Type_None = 0,
     Token_Type_Ident,
     Token_Type_Int,
     Token_Type_Spec,
-    Token_Type_Count,
+    Token_Type_NL,          // will be returned by tz_next only if new_line_as_token is set to true
+    Token_Type__Count,
 } Token_Type;
 
 
@@ -30,6 +30,7 @@ typedef struct {
     isize current_column;
     isize token_line;
     isize token_column;
+    b8 new_line_as_token;
 } Tokenizer;
 
 
@@ -55,11 +56,19 @@ b8 tz_skip_white_space(Tokenizer *t);
 // Get next token. Will skip whitespace and consumes `token.str.count` bytes.
 b8 tz_next(Tokenizer *t, Token *token);
 
+typedef struct {
+    b8 skip_ws;
+} TZ_Expect_Opt;
+
 // Check if passed char is there. If it is, then consumes it and returns true, otherwise doesn't do anything and returns false. Doesn't skip whitespace.
-b8 tz_expect_char(Tokenizer *t, char ch);
+b8 tz_expect_char_opt(Tokenizer *t, char ch, TZ_Expect_Opt opt);
+
+#define tz_expect_char(t, ch, ...) tz_expect_char_opt(t, ch, (TZ_Expect_Opt){__VA_ARGS__})
 
 // Check if passed string is there. If it is, then consumes it and returns true, otherwise doesn't do anything and returns false. Doesn't skip whitespace.
-b8 tz_expect_str(Tokenizer *t, String_View sv);
+b8 tz_expect_str_opt(Tokenizer *t, String_View sv, TZ_Expect_Opt opt);
+
+#define tz_expect_str(t, sv, ...) tz_expect_str_opt(t, sv, (TZ_Expect_Opt){__VA_ARGS__})
 
 // If was able to consume char, then returns consumed char, otherwise returns zero (0).
 char tz_consume_char(Tokenizer *t);
