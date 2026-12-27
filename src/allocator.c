@@ -397,6 +397,28 @@ Allocator allocator_testing(Testing_Allocator *testing)
 }
 
 
+void allocator_testing_destroy(Testing_Allocator *testing)
+{
+    Allocator allocator = allocator_default();
+
+    Single_Allocation *ait = testing->allocations_head;
+    Single_Allocation *ait_next = NULL;
+    while (ait) {
+        ait_next = ait->next;
+        assert(allocator_free(allocator, ait) == Allocator_Error_None);
+        ait = ait_next;
+    }
+
+    Invalid_Command *iit = testing->invalid_head;
+    Invalid_Command *iit_next = NULL;
+    while (iit) {
+        iit_next = iit->next;
+        assert(allocator_free(allocator, iit) == Allocator_Error_None);
+        iit = iit_next;
+    }
+}
+
+
 const char *allocator_mode_str(Allocation_Mode mode)
 {
     switch (mode) {

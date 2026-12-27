@@ -1,3 +1,4 @@
+// TODO: Instead of returning error and accepting pointer to memory by pointer, do the other way: returning pointer to memory and accepting err by pointer (if err is nil then not writing to it).
 #ifndef _ALLOCATOR_H_
 #define _ALLOCATOR_H_
 
@@ -55,6 +56,7 @@ Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc);
 
 Allocator allocator_default();
 
+
 typedef struct {
     void *base;
     usize allocated;
@@ -101,6 +103,11 @@ typedef struct Invalid_Command {
     struct Invalid_Command *next;
 } Invalid_Command;
 
+// Allocator for detectiong memory leaks and invalid allocator commands.
+//
+// This allocator passes all command to tested_allocator and collects
+// statistics for all allocations and detects invalid commands (such freeing
+// freed memory, or if tested allocator returns error).
 typedef struct {
     Allocator tested_allocator;
     Single_Allocation *allocations_head;
@@ -114,7 +121,11 @@ typedef struct {
 
 void allocator_testing_init(Testing_Allocator *testing, Allocator tested_allocator);
 Allocator allocator_testing(Testing_Allocator *testing);
+
 b8 allocator_testing_print_results(Testing_Allocator *t, FILE *file, b8 print_all);
+
+// Destroy linked lists for allocations and invalid commands. Doesn't free tested_allocator.
+void allocator_testing_destroy(Testing_Allocator *testing);
 
 
 #ifdef ALLOCATOR_IMPLEMENTATION

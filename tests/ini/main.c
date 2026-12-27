@@ -44,4 +44,6 @@ int main()
     // allocator_free_all(allocator);
 
     allocator_testing_print_results(&testing_allocator, stderr, true);
+
+    allocator_testing_destroy(&testing_allocator);
 }
