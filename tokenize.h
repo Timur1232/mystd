@@ -47,14 +47,24 @@ typedef struct {
 } TZ_Token;
 
 
-// Use case: printf(TZ_POS_FMT": blah blah error warning", TZ_TOKEN_POS_ARG(&t, file_name));
+// Use case:
+// ```c
+// printf(TZ_POS_FMT": blah blah error warning", TZ_TOKEN_POS_ARG(&t, file_name));
+// ```
+// Default ARG macro is 1-based -- 0-based are with suffix `_0B`.
 #define TZ_POS_FMT SV_FMT":%ld:%ld"
-#define TZ_TOKEN_POS_ARG(t, file_name) SV_ARG(file_name), (t)->token_line, (t)->token_column
 
+#define TZ_TOKEN_POS_ARG(t, file_name) SV_ARG(file_name), ((t)->token_line+1), ((t)->token_column+1)
+#define TZ_TOKEN_POS_ARG_0B(t, file_name) SV_ARG(file_name), (t)->token_line, (t)->token_column
+
+#define TZ_SP_POS_ARG(sp, file_name) SV_ARG(file_name), ((sp)->line+1), ((sp)->column+1)
+#define TZ_SP_POS_ARG_0B(sp, file_name) SV_ARG(file_name), (sp)->line, (sp)->column
 
 TZ_Tokenizer tz_create(String_View str);
 
-
+TZ_Savepoint tz_savepoint(TZ_Tokenizer *t);
+TZ_Savepoint tz_token_savepoint(TZ_Tokenizer *t);
+void tz_restore(TZ_Tokenizer *t, TZ_Savepoint sp);
 
 // Check if state of tokenizer is valid for further parsing. False doesn't mean error - it means that tokenizer reached the end of str
 b8 tz_valid(TZ_Tokenizer *t);

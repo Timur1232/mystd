@@ -13,6 +13,34 @@ TZ_Tokenizer tz_create(String_View str)
 }
 
 
+TZ_Savepoint tz_savepoint(TZ_Tokenizer *t)
+{
+    TZ_Savepoint sp = {0};
+    sp.offset = t->offset;
+    sp.line = t->current_line;
+    sp.column = t->current_column;
+    return sp;
+}
+
+
+TZ_Savepoint tz_token_savepoint(TZ_Tokenizer *t)
+{
+    TZ_Savepoint sp = {0};
+    sp.offset = t->offset;
+    sp.line = t->token_line;
+    sp.column = t->token_column;
+    return sp;
+}
+
+
+void tz_restore(TZ_Tokenizer *t, TZ_Savepoint sp)
+{
+    t->offset = sp.offset;
+    t->current_line = sp.line;
+    t->current_column = sp.column;
+}
+
+
 b8 tz_valid(TZ_Tokenizer *t)
 {
     return t->str.data != NULL && t->offset < t->str.count;
