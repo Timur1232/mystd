@@ -26,11 +26,13 @@ int main()
     printf("\nsections count: %ld\n", ini.base.count);
 
     for (isize section_index = 0; section_index < ini.base.count; section_index++) {
-        Ini_Section *section = ini.items + section_index;
+        Ini_Section *section = ini.sections + section_index;
         printf("\n["SV_FMT"]\n", SV_ARG(section->name));
         for (isize elem_index = 0; elem_index < section->base.count; elem_index++) {
-            Ini_Elem *elem = section->items + elem_index;
+            Ini_Elem *elem = section->elems + elem_index;
             printf(SV_FMT" = "SV_FMT"\n", SV_ARG(elem->key), SV_ARG(elem->value));
         }
     }
+
+    ini_destroy(&ini);
 }

@@ -34,13 +34,13 @@ typedef struct {
 
 typedef struct {
     Dynamic_Array_Base base;
-    Ini_Elem *items;
+    Ini_Elem *elems;
     String_View name;
 } Ini_Section;
 
 typedef struct {
     Dynamic_Array_Base base;
-    Ini_Section *items;
+    Ini_Section *sections;
 } Ini_Config;
 
 

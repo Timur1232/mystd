@@ -11,14 +11,43 @@
 void ini_init(Ini_Config *ini, Allocator allocator)
 {
     *ini = (Ini_Config){0};
-    da_base_with_allocator(ini, allocator);
+    ini->base = da_base_with_allocator(sizeof(*ini->sections), allocator);
+}
+
+
+void ini_destroy(Ini_Config *ini)
+{
+    Allocator ini_allocator = ini->base.allocator;
+    if (ini_allocator.proc == NULL) ini_allocator = allocator_default();
+
+    for (isize section_index = 0; section_index < ini->base.count; section_index++) {
+        Ini_Section *section = &ini->sections[section_index];
+
+        // Just in case if sections have different allocators for some reason.
+        Allocator section_allocator = section->base.allocator;
+        if (section_allocator.proc == NULL) section_allocator = allocator_default();
+        if (ini_allocator.proc != section_allocator.proc) {
+            fprintf(stderr, "%s:%d: WARNING: allocators for section and ini doesn't match for some reason. This is a BUG!\n", __FILE__, __LINE__);
+        }
+
+        sv_destroy(section->name, section_allocator);
+
+        for (isize elem_index = 0; elem_index < section->base.count; elem_index++) {
+            sv_destroy(section->elems[elem_index].key, section_allocator);
+            sv_destroy(section->elems[elem_index].value, section_allocator);
+        }
+
+        da_free(section);
+    }
+
+    da_free(ini);
 }
 
 
 isize ini_find_section_index(Ini_Config *ini, String_View name)
 {
     for (isize i = 0; i < ini->base.count; i++) {
-        if (sv_cmp(ini->items[i].name, name) == 0) {
+        if (sv_cmp(ini->sections[i].name, name) == 0) {
             return i;
         }
     }
@@ -29,7 +58,7 @@ isize ini_find_section_index(Ini_Config *ini, String_View name)
 isize ini_find_elem_index(Ini_Section *section, String_View key)
 {
     for (isize i = 0; i < section->base.count; i++) {
-        if (sv_cmp(key, section->items[i].key) == 0) {
+        if (sv_cmp(key, section->elems[i].key) == 0) {
             return i;
         }
     }
@@ -41,7 +70,7 @@ Ini_Section *ini_find_section(Ini_Config *ini, String_View name)
 {
     isize i = ini_find_section_index(ini, name);
     if (i < 0) return NULL;
-    return &ini->items[i];
+    return &ini->sections[i];
 }
 
 
@@ -49,7 +78,7 @@ Ini_Elem *ini_find_elem(Ini_Section *section, String_View key)
 {
     isize i = ini_find_elem_index(section, key);
     if (i < 0) return NULL;
-    return &section->items[i];
+    return &section->elems[i];
 }
 
 
@@ -84,13 +113,11 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
                 return false;
             }
 
-            // printf("section_name = "SV_FMT"\n", SV_ARG(section_name));
-
             current_section_name = section_name;
             isize existing_section_index = ini_find_section_index(ini, section_name);
             if (existing_section_index < 0) {
                 Ini_Section section = {0};
-                da_base_with_allocator(&section, allocator);
+                section.base = da_base_with_allocator(sizeof(*section.elems), allocator);
                 section.name = sv_clone(section_name, allocator);
                 assert(section.name.data != NULL);
                 current_section_index = ini->base.count;
@@ -147,7 +174,7 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
                 return false;
             }
 
-            Ini_Section *current_section = &ini->items[current_section_index];
+            Ini_Section *current_section = &ini->sections[current_section_index];
             Ini_Elem *existing_elem = ini_find_elem(current_section, key_token.str);
             if (existing_elem != NULL) {
                 fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(existing_elem->key));
