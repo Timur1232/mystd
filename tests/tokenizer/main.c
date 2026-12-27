@@ -31,7 +31,7 @@ int main()
     String_View file_name = SV_LIT("aboba");
 
     Savepoints sps = {0};
-    da_base_default(&sps);
+    da_init_default(&sps);
 
     TZ_Token token = {0};
     while (tz_next(&t, &token)) {
