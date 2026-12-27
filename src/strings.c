@@ -18,21 +18,21 @@ int sv_cmp(String_View sv1, String_View sv2)
 }
 
 
-String_View sv_clone(String_View sv, Allocator allocator)
+String_View sv_clone_loc(String_View sv, Allocator allocator, Location loc)
 {
     String_View cloned = {0};
-    if (allocator.proc == NULL) return cloned;
     cloned.count = sv.count;
-    char *data = allocator_alloc(allocator, sv.count);
-    memcpy(data, sv.data, sv.count);
+    char *data = NULL;
+    assert(allocator_alloc_loc(allocator, sv.count, &data, loc) == Allocator_Error_None);
+    memcpy(data, sv.data, sizeof(*sv.data) * sv.count);
     cloned.data = data;
     return cloned;
 }
 
 
-void sv_destroy(String_View sv, Allocator allocator)
+void sv_destroy_loc(String_View sv, Allocator allocator, Location loc)
 {
-    allocator_free(allocator, (void*)sv.data);
+    allocator_free_loc(allocator, (void*)sv.data, loc);
 }
 
 

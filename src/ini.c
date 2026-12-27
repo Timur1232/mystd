@@ -22,19 +22,14 @@ void ini_destroy(Ini_Config *ini)
 
     for (isize section_index = 0; section_index < ini->base.count; section_index++) {
         Ini_Section *section = &ini->sections[section_index];
-
-        // Just in case if sections have different allocators for some reason.
-        Allocator section_allocator = section->base.allocator;
-        if (section_allocator.proc == NULL) section_allocator = allocator_default();
-        if (ini_allocator.proc != section_allocator.proc) {
-            fprintf(stderr, "%s:%d: WARNING: allocators for section and ini doesn't match for some reason. This is a BUG!\n", __FILE__, __LINE__);
-        }
-
-        sv_destroy(section->name, section_allocator);
+        // printf("Destroying section: "SV_FMT"\n", SV_ARG(section->name));
+        sv_destroy(section->name, ini_allocator);
 
         for (isize elem_index = 0; elem_index < section->base.count; elem_index++) {
-            sv_destroy(section->elems[elem_index].key, section_allocator);
-            sv_destroy(section->elems[elem_index].value, section_allocator);
+            Ini_Elem *elem = &section->elems[elem_index];
+            // printf("Destroying elem: "SV_FMT" = "SV_FMT"\n", SV_ARG(elem->key), SV_ARG(elem->value));
+            sv_destroy(elem->key, ini_allocator);
+            sv_destroy(elem->value, ini_allocator);
         }
 
         da_free(section);
@@ -175,12 +170,14 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
             }
 
             Ini_Section *current_section = &ini->sections[current_section_index];
-            Ini_Elem *existing_elem = ini_find_elem(current_section, key_token.str);
-            if (existing_elem != NULL) {
-                fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(existing_elem->key));
-                allocator_free(allocator, (void*)existing_elem->value.data);
-                existing_elem->value = sv_clone(value, allocator);
-                assert(existing_elem->value.data != NULL);
+            isize existing_elem_index = ini_find_elem_index(current_section, key_token.str);
+            if (existing_elem_index >= 0) {
+                Ini_Elem *elem = &current_section->elems[existing_elem_index];
+                fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(elem->key));
+                allocator_free(allocator, (void*)elem->value.data);
+                String_View new_value = sv_clone(value, allocator);
+                elem->value = new_value;
+                assert(elem->value.data != NULL);
             } else {
                 Ini_Elem new_elem = {0};
                 new_elem.key = sv_clone(key_token.str, allocator);

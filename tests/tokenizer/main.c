@@ -30,6 +30,7 @@ int main()
 
     String_View file_name = SV_LIT("aboba");
 
+    // Let it leak! Oh, let it leak!
     Savepoints sps = {0};
     da_init_default(&sps);
 
@@ -47,7 +48,7 @@ int main()
     }
 
     if (sps.base.count > 0) {
-        printf("\nFound unclosed curly braces.\n");
+        printf("\nFound unclosed curly braces:\n");
         for (isize i = 0; i < sps.base.count; i++) {
             printf(TZ_POS_FMT": Unclosed curly brace.\n", TZ_SP_POS_ARG(&sps.items[i], file_name));
         }

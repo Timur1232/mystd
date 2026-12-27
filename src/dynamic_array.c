@@ -4,7 +4,7 @@
 #include "../dynamic_array.h"
 
 
-void da_grow_if_needed(void *da, isize target_capacity)
+void da_grow_if_needed(void *da, isize target_capacity, Location loc)
 {
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->item_size > 0);
@@ -16,23 +16,25 @@ void da_grow_if_needed(void *da, isize target_capacity)
         } else {
             da_base->capacity = 1 << bits_needed;
         }
-        *items_ptr = allocator_realloc(da_base->allocator, *items_ptr, da_base->capacity * da_base->item_size);
+        // printf("da_base->capacity = %ld\n", da_base->capacity);
+        // printf("da_base->item_size = %ld\n", da_base->item_size);
+        assert(allocator_realloc_loc(da_base->allocator, items_ptr, da_base->capacity * da_base->item_size, loc) == Allocator_Error_None);
         assert(*items_ptr != NULL);
     }
 }
 
 
-void *da_append(void *da, void *item)
+void *da_append_loc(void *da, void *item, Location loc)
 {
-    return da_append_arr(da, item, 1);
+    return da_append_arr_loc(da, item, 1, loc);
 }
 
 
-void *da_append_arr(void *da, void *items, isize items_count)
+void *da_append_arr_loc(void *da, void *items, isize items_count, Location loc)
 {
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->item_size > 0);
-    da_grow_if_needed(da, da_base->count+items_count);
+    da_grow_if_needed(da, da_base->count+items_count, loc);
     void **items_ptr = da_get_items_ptr(da);
     void *offset = *items_ptr + da_base->count * da_base->item_size;
     memcpy(offset, items, items_count * da_base->item_size);

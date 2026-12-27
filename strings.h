@@ -2,6 +2,7 @@
 #ifndef _STRINGS_H_
 #define _STRINGS_H_
 
+#include "util.h"
 #include <string.h>
 
 #ifdef STRINGS_DEPS_IMPLEMENTATION
@@ -29,8 +30,11 @@ typedef struct {
 
 int sv_cmp(String_View sv1, String_View sv2);
 
-String_View sv_clone(String_View sv, Allocator allocator);
-void sv_destroy(String_View sv, Allocator allocator);
+String_View sv_clone_loc(String_View sv, Allocator allocator, Location loc);
+#define sv_clone(sv, allocator) sv_clone_loc(sv, allocator, CURRENT_LOCATION);
+
+void sv_destroy_loc(String_View sv, Allocator allocator, Location loc);
+#define sv_destroy(sv, allocator) sv_destroy_loc(sv, allocator, CURRENT_LOCATION)
 
 typedef struct {
     Dynamic_Array_Base base;

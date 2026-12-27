@@ -47,6 +47,7 @@
 
 #include "allocator.h"
 #include "bits.h"
+#include "util.h"
 
 #ifndef DA_DEFAULT_CAPACITY
 #   define DA_DEFAULT_CAPACITY 256
@@ -118,13 +119,15 @@ typedef struct {
 #define da_init_default(da) da_init_with_allocator(da, allocator_default())
 
 // Grow memory to at least `target_capacity`.
-void da_grow_if_needed(void *da, isize target_capacity);
+void da_grow_if_needed(void *da, isize target_capacity, Location loc);
 
 // Append provided item to end of da. Returns pointer to added elem.
-void *da_append(void *da, void *item);
+void *da_append_loc(void *da, void *item, Location loc);
+#define da_append(da, item) da_append_loc(da, item, CURRENT_LOCATION)
 
 // Append array of items to the end of da. Returns pointer to first added elem.
-void *da_append_arr(void *da, void *items, isize items_count);
+void *da_append_arr_loc(void *da, void *items, isize items_count, Location loc);
+#define da_append_arr(da, items, items_count) da_append_arr_loc(da, items, items_count, CURRENT_LOCATION)
 
 // Remove last elem and return pointer to it.
 // It is better to dereference returned item right away to avoid holding pointer to an empty slot.
