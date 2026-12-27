@@ -41,7 +41,7 @@ void *da_append_arr(void *da, void *items, isize items_count)
 }
 
 
-void *da_pop_sized(void *da)
+void *da_pop(void *da)
 {
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->count > 0);
