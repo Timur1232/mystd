@@ -21,8 +21,9 @@ int main()
     usize file_size = ftell(file);
     rewind(file);
 
-    char *data = NULL;
-    assert(allocator_alloc(allocator, file_size, &data) == Allocator_Error_None);
+    Allocator_Error err;
+    char *data = allocator_alloc(allocator, file_size, .err = &err);
+    assert(err == Allocator_Error_None);
     fread(data, sizeof(char), file_size, file);
 
     fclose(file);

@@ -22,8 +22,9 @@ String_View sv_clone_loc(String_View sv, Allocator allocator, Location loc)
 {
     String_View cloned = {0};
     cloned.count = sv.count;
-    char *data = NULL;
-    assert(allocator_alloc_loc(allocator, sv.count, &data, loc) == Allocator_Error_None);
+    Allocator_Error err;
+    char *data = allocator_alloc_loc(allocator, sv.count, loc, .err = &err);
+    assert(err == Allocator_Error_None);
     memcpy(data, sv.data, sizeof(*sv.data) * sv.count);
     cloned.data = data;
     return cloned;
@@ -32,7 +33,7 @@ String_View sv_clone_loc(String_View sv, Allocator allocator, Location loc)
 
 void sv_destroy_loc(String_View sv, Allocator allocator, Location loc)
 {
-    allocator_free_loc(allocator, (void*)sv.data, loc);
+    assert(allocator_free_loc(allocator, (void*)sv.data, loc) == Allocator_Error_None);
 }
 
 

@@ -48,7 +48,9 @@ void bit_matrix_init(Bit_Matrix *m, isize rows, isize cols, Allocator allocator)
     m->cols = cols;
 
     isize bytes_needed = bit_matrix_byte_count(*m);
-    assert(allocator_alloc(allocator, bytes_needed, &m->base) == Allocator_Error_None);
+    Allocator_Error err;
+    m->base = allocator_alloc(allocator, bytes_needed, .err = &err);
+    assert(err == Allocator_Error_None);
 
     for (isize i = 0; i < bytes_needed; i++) {
         m->base[i] = 0;

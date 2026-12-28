@@ -7,80 +7,113 @@
 #include "../allocator.h"
 #include "../ints.h"
 
-Allocator_Error _default_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Location loc)
+static void *metadata_store_size_and_shift(void *meta_base, usize size)
 {
-    (void)loc;
-    (void)data;
-    void **dst = ptr;
-    switch (mode) {
-        case Allocation_Mode_Alloc_Non_Zeroed:
-        case Allocation_Mode_Alloc: {
-            if (ptr == NULL) return Allocator_Error_Invalid_Pointer;
-            *dst = malloc(size);
-            if (*dst == NULL) {
-                return Allocator_Error_Out_Of_Memory;
-            }
-            if (mode == Allocation_Mode_Alloc) memset(*dst, 0, size);
-        } break;
-
-        case Allocation_Mode_Free: {
-            if (ptr == NULL || *dst == NULL) return Allocator_Error_Invalid_Pointer;
-            free(ptr);
-        } break;
-
-        case Allocation_Mode_Realloc: {
-            if (ptr == NULL) return Allocator_Error_Invalid_Pointer;
-            void *new_memory = realloc(*dst, size);
-            if (new_memory == NULL) {
-                return Allocator_Error_Out_Of_Memory;
-            } else {
-                *dst = new_memory;
-            }
-        } break;
-
-        case Allocation_Mode_Free_All: {
-            return Allocator_Error_Mode_Not_Supported;
-        } break;
-
-        default: {
-            return Allocator_Error_Mode_Not_Supported;
-        } break;
-    }
-    return Allocator_Error_None;
+    *((usize*)meta_base) = size;
+    return meta_base + sizeof(size);
 }
 
 
-Allocator_Error allocator_alloc_opt(Allocator allocator, usize size, void *ptr, Allocator_Opt opt, Location loc)
+static usize metadata_get_size(void *memory)
+{
+    usize *meta_base = memory - sizeof(*meta_base);
+    return *meta_base;
+}
+
+
+static void *default_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Allocator_Error *err, Location loc)
+{
+    (void)loc;
+    (void)data;
+
+    if (err) *err = Allocator_Error_None;
+    switch (mode) {
+        case Allocation_Mode_Alloc_Non_Zeroed:
+        case Allocation_Mode_Alloc: {
+            void *ptr = malloc(size);
+            if (ptr == NULL) {
+                if (err) *err = Allocator_Error_Out_Of_Memory;
+                return NULL;
+            }
+            if (mode != Allocation_Mode_Alloc_Non_Zeroed) memset(ptr, 0, size);
+            return ptr;
+        } break;
+
+        case Allocation_Mode_Free: {
+            if (ptr == NULL) {
+                if (err) *err = Allocator_Error_Invalid_Pointer;
+                return NULL;
+            }
+            free(ptr);
+            return NULL;
+        } break;
+
+        case Allocation_Mode_Resize: {
+            void *new_memory = realloc(ptr, size);
+            if (new_memory == NULL) {
+                if (err) *err = Allocator_Error_Out_Of_Memory;
+                return ptr;
+            }
+            return new_memory;
+        } break;
+
+        case Allocation_Mode_Resize_Non_Zeroed: {
+            if (err) *err = Allocator_Error_Mode_Not_Supported;
+            return NULL;
+        } break;
+
+        case Allocation_Mode_Free_All: {
+            if (err) *err = Allocator_Error_Mode_Not_Supported;
+            return NULL;
+        } break;
+
+        default: {
+            if (err) *err = Allocator_Error_Mode_Not_Supported;
+            return NULL;
+        } break;
+    }
+
+    return NULL;
+}
+
+
+void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocator_Opt opt)
 {
     Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = _default_allocator_proc;
+    if (!proc) proc = default_allocator_proc;
     Allocation_Mode mode = Allocation_Mode_Alloc;
     if (opt.non_zeroed) mode = Allocation_Mode_Alloc_Non_Zeroed;
-    return proc(allocator.data, ptr, size, mode, loc);
+    return proc(allocator.data, NULL, size, mode, opt.err, loc);
 }
 
 
 Allocator_Error allocator_free_loc(Allocator allocator, void *ptr, Location loc)
 {
     Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = _default_allocator_proc;
-    return proc(allocator.data, ptr, 0, Allocation_Mode_Free, loc);
+    if (!proc) proc = default_allocator_proc;
+    Allocator_Error err = Allocator_Error_None;
+    proc(allocator.data, ptr, 0, Allocation_Mode_Free, &err, loc);
+    return err;
 }
 
 
-Allocator_Error allocator_realloc_loc(Allocator allocator, void *ptr, usize size, Location loc)
+void *allocator_realloc_opt(Allocator allocator, void *ptr, usize size, Location loc, Allocator_Opt opt)
 {
     Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = _default_allocator_proc;
-    return proc(allocator.data, ptr, size, Allocation_Mode_Realloc, loc);
+    if (!proc) proc = default_allocator_proc;
+    Allocation_Mode mode = Allocation_Mode_Resize;
+    if (opt.non_zeroed) mode = Allocation_Mode_Resize_Non_Zeroed;
+    return proc(allocator.data, ptr, size, mode, opt.err, loc);
 }
 
 
 Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc)
 {
     Allocator_Proc proc = allocator.proc;
-    if (!proc) proc = _default_allocator_proc;
-    return allocator.proc(allocator.data, NULL, 0, Allocation_Mode_Free_All, loc);
+    if (!proc) proc = default_allocator_proc;
+    Allocator_Error err = Allocator_Error_None;
+    proc(allocator.data, NULL, 0, Allocation_Mode_Free_All, &err, loc);
+    return err;
 }
 
 
@@ -88,50 +121,98 @@ Allocator allocator_default()
 {
     return (Allocator){
         .data = NULL,
-        .proc = _default_allocator_proc,
+        .proc = default_allocator_proc,
     };
 }
 
 
 void allocator_arena_init(Arena_Allocator *arena, void *buffer, usize size)
 {
-    arena->allocated = size;
+    arena->capacity = size;
     memset(buffer, 0, size);
     arena->base = buffer;
-    arena->count = 0;
+    arena->allocated = 0;
 }
 
 
-Allocator_Error _arena_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Location loc)
+void *arena_allocate_with_metadata(Arena_Allocator *arena, usize size)
+{
+    usize size_with_metadata = size + sizeof(usize);
+    if (arena->allocated + size_with_metadata > arena->capacity) {
+        return NULL;
+    }
+    void *meta_base = arena->base + arena->allocated;
+    arena->allocated += size_with_metadata;
+    void *memory = metadata_store_size_and_shift(meta_base, size);
+    arena->last_allocation = memory;
+    return memory;
+}
+
+
+void *arena_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Allocator_Error *err, Location loc)
 {
     (void)loc;
-    void **dst = ptr;
+    if (err) *err = Allocator_Error_None;
     Arena_Allocator *arena = (Arena_Allocator*)data;
     switch (mode) {
         case Allocation_Mode_Alloc_Non_Zeroed:
         case Allocation_Mode_Alloc: {
-            if (arena->count + size > arena->allocated) {
-                return Allocator_Error_Out_Of_Memory;
+            void *memory = arena_allocate_with_metadata(arena, size);
+            if (memory == NULL) {
+                if (err) *err = Allocator_Error_Out_Of_Memory;
+                return NULL;
             }
-            *dst = arena->base + arena->count;
-            arena->count += size;
-        } break;
-
-        case Allocation_Mode_Realloc: {
-            return Allocator_Error_Mode_Not_Supported;
-        } break;
-
-        case Allocation_Mode_Free: {
-            return Allocator_Error_Mode_Not_Supported;
+            if (mode != Allocation_Mode_Alloc_Non_Zeroed) memset(memory, 0, size);
+            return memory;
         } break;
 
         case Allocation_Mode_Free_All: {
-            arena->count = 0;
+            arena->allocated = 0;
+            arena->last_allocation = NULL;
+            return NULL;
         } break;
 
-        default: break;
+        case Allocation_Mode_Resize_Non_Zeroed:
+        case Allocation_Mode_Resize: {
+            if (ptr && !(arena->base <= ptr && ptr < arena->base + arena->allocated)) {
+                if (err) *err = Allocator_Error_Invalid_Pointer;
+                return ptr;
+            }
+            if (ptr && ptr == arena->last_allocation) {
+                usize allocation_size = metadata_get_size(ptr);
+                isize size_diff = (isize)size - (isize)allocation_size;
+                if (size_diff > 0 && arena->allocated + size_diff > arena->capacity) {
+                    if (err) *err = Allocator_Error_Out_Of_Memory;
+                    return ptr;
+                }
+                arena->allocated += size_diff;
+                if (size_diff > 0 && mode != Allocation_Mode_Resize_Non_Zeroed) {
+                    memset(ptr + allocation_size, 0, size_diff);
+                }
+                return ptr;
+            } else {
+                void *memory = arena_allocate_with_metadata(arena, size);
+                if (memory == NULL) {
+                    if (err) *err = Allocator_Error_Out_Of_Memory;
+                    return ptr;
+                }
+                arena->last_allocation = memory;
+                if (mode != Allocation_Mode_Resize_Non_Zeroed) memset(memory, 0, size);
+                return memory;
+            }
+        } break;
+
+        case Allocation_Mode_Free: {
+            if (err) *err = Allocator_Error_Mode_Not_Supported;
+            return NULL;
+        } break;
+
+        default: {
+            if (err) *err = Allocator_Error_Mode_Not_Supported;
+            return NULL;
+        } break;
     }
-    return Allocator_Error_None;
+    return NULL;
 }
 
 
@@ -139,7 +220,7 @@ Allocator allocator_arena(Arena_Allocator *arena)
 {
     return (Allocator){
         .data = arena,
-        .proc = _arena_allocator_proc,
+        .proc = arena_allocator_proc,
     };
 }
 
@@ -147,8 +228,9 @@ Allocator allocator_arena(Arena_Allocator *arena)
 void testing_append_invalid_command(Testing_Allocator *t, void *memory, usize size, Allocation_Mode mode, Allocator_Error err, Invalid_Command_Type type, Location loc)
 {
     Allocator allocator = allocator_default();
-    Invalid_Command *ic;
-    assert(allocator_alloc(allocator, sizeof(Single_Allocation), &ic) == Allocator_Error_None);
+    Allocator_Error err1;
+    Invalid_Command *ic = allocator_alloc(allocator, sizeof(Single_Allocation), .err = &err1);
+    assert(err1 == Allocator_Error_None);
 
     ic->mode = mode;
     ic->type = type;
@@ -160,12 +242,13 @@ void testing_append_invalid_command(Testing_Allocator *t, void *memory, usize si
 
     t->invalid_count += 1;
 
-    if (t->invalid_head == NULL) {
+    if (t->invalid_tail == NULL) {
+        assert(t->invalid_head == NULL);
         t->invalid_head = ic;
+        t->invalid_tail = ic;
     } else {
-        Invalid_Command *it = t->invalid_head;
-        while (it->next != NULL) it = it->next;
-        it->next = ic;
+        t->invalid_tail->next = ic;
+        t->invalid_tail = ic;
     }
 }
 
@@ -173,8 +256,9 @@ void testing_append_invalid_command(Testing_Allocator *t, void *memory, usize si
 void testing_append_allocation(Testing_Allocator *t, void *ptr, usize size, Allocation_Mode mode, Location loc)
 {
     Allocator allocator = allocator_default();
-    Single_Allocation *a;
-    assert(allocator_alloc(allocator, sizeof(Single_Allocation), &a) == Allocator_Error_None);
+    Allocator_Error err;
+    Single_Allocation *a = allocator_alloc(allocator, sizeof(Single_Allocation), .err = &err);
+    assert(err == Allocator_Error_None);
 
     a->ptr = ptr;
     a->size = size;
@@ -185,12 +269,13 @@ void testing_append_allocation(Testing_Allocator *t, void *ptr, usize size, Allo
     t->allocated += size;
     t->allocation_count += 1;
 
-    if (t->allocations_head == NULL) {
+    if (t->allocations_tail == NULL) {
+        assert(t->allocations_head == NULL);
         t->allocations_head = a;
+        t->allocations_tail = a;
     } else {
-        Single_Allocation *it = t->allocations_head;
-        while (it->next != NULL) it = it->next;
-        it->next = a;
+        t->allocations_tail->next = a;
+        t->allocations_tail = a;
     }
 }
 
@@ -251,64 +336,55 @@ void testing_free_all_allocations(Testing_Allocator *t)
 }
 
 
-Allocator_Error _testing_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Location loc)
+void *testing_allocator_proc(void *data, void *ptr, usize size, Allocation_Mode mode, Allocator_Error *err, Location loc)
 {
     Testing_Allocator *t = (Testing_Allocator*)data;
     if (t->tested_allocator.proc == NULL) t->tested_allocator = allocator_default();
 
-    Allocator_Error err = Allocator_Error_None;
-    void **dst = ptr;
+    Allocator_Error err1 = Allocator_Error_None;
+    void *memory = t->tested_allocator.proc(t->tested_allocator.data, ptr, size, mode, &err1, loc);
+    if (err) *err = err1;
 
     switch (mode) {
         case Allocation_Mode_Alloc_Non_Zeroed:
         case Allocation_Mode_Alloc: {
-            b8 non_zeroed = mode == Allocation_Mode_Alloc_Non_Zeroed;
-            err = allocator_alloc_loc(t->tested_allocator, size, ptr, loc, .non_zeroed = non_zeroed);
-            if (err != Allocator_Error_None) {
-                void *memory = NULL;
-                if (err != Allocator_Error_Invalid_Pointer) memory = *dst;
-                testing_append_invalid_command(t, memory, size, mode, err, Invalid_Command_Type_Allocator_Error, loc);
+            if (err1 != Allocator_Error_None) {
+                testing_append_invalid_command(t, ptr, size, mode, err1, Invalid_Command_Type_Allocator_Error, loc);
             } else {
-                testing_append_allocation(t, *dst, size, mode, loc);
+                testing_append_allocation(t, memory, size, mode, loc);
             }
         } break;
 
         case Allocation_Mode_Free: {
-            err = allocator_free_loc(t->tested_allocator, ptr, loc);
-            if (err != Allocator_Error_None) {
-                testing_append_invalid_command(t, ptr, size, mode, err, Invalid_Command_Type_Allocator_Error, loc);
+            if (err1 != Allocator_Error_None) {
+                testing_append_invalid_command(t, ptr, size, mode, err1, Invalid_Command_Type_Allocator_Error, loc);
             } else {
-                testing_free_allocation(t, ptr, size, mode, err, loc);
+                testing_free_allocation(t, ptr, size, mode, err1, loc);
             }
         } break;
 
-        case Allocation_Mode_Realloc: {
-            void **dst = ptr;
-            void *old = NULL;
-            if (dst != NULL) old = *dst;
-            err = allocator_realloc_loc(t->tested_allocator, ptr, size, loc);
-            if (err != Allocator_Error_None) {
-                void *memory = NULL;
-                if (err != Allocator_Error_Invalid_Pointer) memory = *dst;
-                testing_append_invalid_command(t, memory, size, mode, err, Invalid_Command_Type_Allocator_Error, loc);
+        case Allocation_Mode_Resize: {
+            if (err1 != Allocator_Error_None) {
+                testing_append_invalid_command(t, ptr, size, mode, err1, Invalid_Command_Type_Allocator_Error, loc);
             } else {
-                testing_realloc(t, old, *dst, size, mode, err, loc);
+                testing_realloc(t, ptr, memory, size, mode, err1, loc);
             }
         } break;
 
         case Allocation_Mode_Free_All: {
-            err = allocator_free_all_loc(t->tested_allocator, loc);
-            if (err != Allocator_Error_None) {
-                testing_append_invalid_command(t, ptr, size, mode, err, Invalid_Command_Type_Allocator_Error, loc);
+            if (err1 != Allocator_Error_None) {
+                testing_append_invalid_command(t, ptr, size, mode, err1, Invalid_Command_Type_Allocator_Error, loc);
             } else {
                 testing_free_all_allocations(t);
             }
         } break;
 
-        default: break;
+        default: {
+            testing_append_invalid_command(t, ptr, size, mode, Allocator_Error_Mode_Not_Supported, Invalid_Command_Type_Allocator_Error, loc);
+        } break;
     }
 
-    return err;
+    return memory;
 }
 
 
@@ -384,6 +460,7 @@ b8 allocator_testing_print_results(Testing_Allocator *t, FILE *file, b8 print_al
 
 void allocator_testing_init(Testing_Allocator *testing, Allocator tested_allocator)
 {
+    *testing = (Testing_Allocator){0};
     testing->tested_allocator = tested_allocator;
 }
 
@@ -392,7 +469,7 @@ Allocator allocator_testing(Testing_Allocator *testing)
 {
     return (Allocator) {
         .data = testing,
-        .proc = _testing_allocator_proc,
+        .proc = testing_allocator_proc,
     };
 }
 
@@ -416,17 +493,21 @@ void allocator_testing_destroy(Testing_Allocator *testing)
         assert(allocator_free(allocator, iit) == Allocator_Error_None);
         iit = iit_next;
     }
+
+    *testing = (Testing_Allocator){0};
 }
 
 
 const char *allocator_mode_str(Allocation_Mode mode)
 {
     switch (mode) {
-        case Allocation_Mode_Alloc:            return "Alloc";
-        case Allocation_Mode_Alloc_Non_Zeroed: return "Alloc_Non_Zeroed";
-        case Allocation_Mode_Free:             return "Free";
-        case Allocation_Mode_Free_All:         return "Free_All";
-        case Allocation_Mode_Realloc:          return "Realloc";
+        case Allocation_Mode_Alloc:             return "Alloc";
+        case Allocation_Mode_Alloc_Non_Zeroed:  return "Alloc_Non_Zeroed";
+        case Allocation_Mode_Free:              return "Free";
+        case Allocation_Mode_Free_All:          return "Free_All";
+        case Allocation_Mode_Resize:            return "Resize";
+        case Allocation_Mode_Resize_Non_Zeroed: return "Resize_Non_Zeroed";
+        case _Allocation_Mode_Count: break;
     }
     return "UNKNOWN";
 }
@@ -439,6 +520,7 @@ const char *allocator_error_str(Allocator_Error err)
         case Allocator_Error_Out_Of_Memory:      return "Out_Of_Memory";
         case Allocator_Error_Invalid_Pointer:    return "Invalid_Pointer";
         case Allocator_Error_Mode_Not_Supported: return "Mode_Not_Supported";
+        case _Allocator_Error_Count: break;
     }
     return "UNKNOWN";
 }

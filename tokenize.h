@@ -20,7 +20,8 @@ typedef enum {
     TZ_Token_Type_Int,
     TZ_Token_Type_Spec,
     TZ_Token_Type_NL,          // will be returned by tz_next only if new_line_as_token is set to true
-    TZ_Token_Type__Count,
+    //
+    _TZ_Token_Type_Count,
 } TZ_Token_Type;
 
 

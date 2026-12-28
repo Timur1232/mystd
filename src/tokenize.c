@@ -193,13 +193,14 @@ b8 tz_expect_str_opt(TZ_Tokenizer *t, String_View sv, TZ_Expect_Opt opt)
 const char *tz_token_type_name(TZ_Token_Type type)
 {
     switch (type) {
-    case TZ_Token_Type_Ident: return "Ident";
-    case TZ_Token_Type_Int:   return "Int";
-    case TZ_Token_Type_Spec:  return "Spec";
-    case TZ_Token_Type_NL:    return "New line";
-    case TZ_Token_Type_None:  return "None";
-    default:               return "UNKNOWN";
+        case TZ_Token_Type_Ident:  return "Ident";
+        case TZ_Token_Type_Int:    return "Int";
+        case TZ_Token_Type_Spec:   return "Spec";
+        case TZ_Token_Type_NL:     return "New line";
+        case TZ_Token_Type_None:   return "None";
+        case _TZ_Token_Type_Count: break;
     }
+    return "UNKNOWN";
 }
 
 #endif // _TOKENIZE_C_

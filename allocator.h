@@ -1,4 +1,3 @@
-// TODO: Instead of returning error and accepting pointer to memory by pointer, do the other way: returning pointer to memory and accepting err by pointer (if err is nil then not writing to it).
 #ifndef _ALLOCATOR_H_
 #define _ALLOCATOR_H_
 
@@ -14,57 +13,88 @@ typedef enum {
     Allocation_Mode_Alloc_Non_Zeroed,
     Allocation_Mode_Free,
     Allocation_Mode_Free_All,
-    Allocation_Mode_Realloc,
+    Allocation_Mode_Resize,
+    Allocation_Mode_Resize_Non_Zeroed,
+
+    _Allocation_Mode_Count,
 } Allocation_Mode;
 
 const char *allocator_mode_str(Allocation_Mode mode);
 
 typedef enum {
     Allocator_Error_None,
+    Allocator_Error_Mode_Not_Supported,
     Allocator_Error_Out_Of_Memory,
     Allocator_Error_Invalid_Pointer,
-    Allocator_Error_Mode_Not_Supported,
+
+    _Allocator_Error_Count,
 } Allocator_Error;
 
 const char *allocator_error_str(Allocator_Error err);
 
 // TODO: Add alignment
 // TODO: Add returning error instead of just NULL
-typedef Allocator_Error (*Allocator_Proc)(void *data, void *ptr, usize size, Allocation_Mode mode, Location loc);
+typedef void *(*Allocator_Proc)(void *data, void *ptr, usize size, Allocation_Mode mode, Allocator_Error *err, Location loc);
 
+// Allocator interface.
 typedef struct {
     void *data;
     Allocator_Proc proc;
 } Allocator;
 
+// Options to pass to allocator_* functions.
+// Intended usage is with allocator_* macros:
+// ```c
+// Allocator_Error err;
+// allocator_alloc(allocator, size, .err = &err, .non_zeroed = true);
+// ```
 typedef struct {
+    Allocator_Error *err;
     b8 non_zeroed;
 } Allocator_Opt;
 
-Allocator_Error allocator_alloc_opt(Allocator allocator, usize size, void *ptr, Allocator_Opt opt, Location loc);
-#define allocator_alloc_loc(allocator, size, dst, loc, ...) allocator_alloc_opt(allocator, size, dst, (Allocator_Opt){ __VA_ARGS__ }, loc)
-#define allocator_alloc(allocator, size, dst, ...) allocator_alloc_loc(allocator, size, dst, CURRENT_LOCATION, __VA_ARGS__)
+void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocator_Opt opt);
+#define allocator_alloc_loc(allocator, size, loc, ...) allocator_alloc_opt(allocator, size, loc, (Allocator_Opt){ __VA_ARGS__ })
+#define allocator_alloc(allocator, size, ...) allocator_alloc_loc(allocator, size, CURRENT_LOCATION, __VA_ARGS__)
 
 Allocator_Error allocator_free_loc(Allocator allocator, void *ptr, Location loc);
 #define allocator_free(allocator, ptr) allocator_free_loc(allocator, ptr, CURRENT_LOCATION)
 
-Allocator_Error allocator_realloc_loc(Allocator allocator, void *ptr, usize size, Location loc);
-#define allocator_realloc(allocator, ptr, size) allocator_realloc_loc(allocator, ptr, size, CURRENT_LOCATION)
+void *allocator_resize_opt(Allocator allocator, void *ptr, usize size, Location loc, Allocator_Opt opt);
+#define allocator_resize_loc(allocator, ptr, size, loc, ...) allocator_resize_opt(allocator, ptr, size, loc, (Allocator_Opt){ __VA_ARGS__ })
+#define allocator_resize(allocator, ptr, size, ...) allocator_resize_loc(allocator, ptr, size, CURRENT_LOCATION, __VA_ARGS__)
 
 Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc);
 #define allocator_free_all(allocator) allocator_free_all_loc(allocator, CURRENT_LOCATION)
 
+// Return default allocator.
+// Default allocator is just a wrapper over standart funcitons: malloc, free and realloc.
 Allocator allocator_default();
 
 
 typedef struct {
     void *base;
+    void *last_allocation;
+    usize capacity;
     usize allocated;
-    usize count;
 } Arena_Allocator;
 
 void allocator_arena_init(Arena_Allocator *arena, void *buffer, usize buffer_size);
 Allocator allocator_arena(Arena_Allocator *arena);
+
+
+typedef struct Dynamic_Arena_Block {
+    Arena_Allocator arena;
+    struct Dynamic_Arena_Block *next;
+} Dynamic_Arena_Block;
+
+typedef struct {
+    Dynamic_Arena_Block *blocks;
+    Dynamic_Arena_Block *oob_blocks;
+    isize blocks_count;
+    isize oob_blocks_count;
+    usize default_block_size;
+} Dynamic_Arena_Allocator;
 
 
 typedef enum {
@@ -111,9 +141,11 @@ typedef struct Invalid_Command {
 typedef struct {
     Allocator tested_allocator;
     Single_Allocation *allocations_head;
+    Single_Allocation *allocations_tail;
     int allocation_count;
     int free_count;
     Invalid_Command *invalid_head;
+    Invalid_Command *invalid_tail;
     int invalid_count;
     usize allocated;
     usize freed;

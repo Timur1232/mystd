@@ -16,10 +16,9 @@ void da_grow_if_needed(void *da, isize target_capacity, Location loc)
         } else {
             da_base->capacity = 1 << bits_needed;
         }
-        // printf("da_base->capacity = %ld\n", da_base->capacity);
-        // printf("da_base->item_size = %ld\n", da_base->item_size);
-        assert(allocator_realloc_loc(da_base->allocator, items_ptr, da_base->capacity * da_base->item_size, loc) == Allocator_Error_None);
-        assert(*items_ptr != NULL);
+        Allocator_Error err;
+        *items_ptr = allocator_resize_loc(da_base->allocator, *items_ptr, da_base->capacity * da_base->item_size, loc, .err = &err);
+        assert(err == Allocator_Error_None);
     }
 }
 
@@ -67,7 +66,7 @@ void da_free(void *da)
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->item_size > 0);
     void **items_ptr = da_get_items_ptr(da);
-    allocator_free(da_base->allocator, *items_ptr);
+    assert(allocator_free(da_base->allocator, *items_ptr) == Allocator_Error_None);
     da_base->count = 0;
     da_base->capacity = 0;
     *items_ptr = NULL;
