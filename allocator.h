@@ -10,10 +10,10 @@
 
 typedef enum {
     Allocation_Mode_Alloc,
-    Allocation_Mode_Alloc_Non_Zeroed,
     Allocation_Mode_Free,
     Allocation_Mode_Free_All,
     Allocation_Mode_Resize,
+    Allocation_Mode_Alloc_Non_Zeroed,
     Allocation_Mode_Resize_Non_Zeroed,
 
     _Allocation_Mode_Count,
@@ -32,9 +32,11 @@ typedef enum {
 
 const char *allocator_error_str(Allocator_Error err);
 
-// TODO: Add alignment
-// TODO: Add returning error instead of just NULL
-typedef void *(*Allocator_Proc)(void *data, void *ptr, usize size, Allocation_Mode mode, Allocator_Error *err, Location loc);
+typedef void *(*Allocator_Proc)(void *allocator_data,
+                                Allocation_Mode mode,
+                                usize size, usize alignment,
+                                void *old_memory, usize old_size,
+                                Allocator_Error *err, Location loc);
 
 // Allocator interface.
 typedef struct {
@@ -50,6 +52,7 @@ typedef struct {
 // ```
 typedef struct {
     Allocator_Error *err;
+    usize alignment;
     b8 non_zeroed;
 } Allocator_Opt;
 
@@ -60,9 +63,9 @@ void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocat
 Allocator_Error allocator_free_loc(Allocator allocator, void *ptr, Location loc);
 #define allocator_free(allocator, ptr) allocator_free_loc(allocator, ptr, CURRENT_LOCATION)
 
-void *allocator_resize_opt(Allocator allocator, void *ptr, usize size, Location loc, Allocator_Opt opt);
-#define allocator_resize_loc(allocator, ptr, size, loc, ...) allocator_resize_opt(allocator, ptr, size, loc, (Allocator_Opt){ __VA_ARGS__ })
-#define allocator_resize(allocator, ptr, size, ...) allocator_resize_loc(allocator, ptr, size, CURRENT_LOCATION, __VA_ARGS__)
+void *allocator_resize_opt(Allocator allocator, void *ptr, usize new_size, usize old_size, Location loc, Allocator_Opt opt);
+#define allocator_resize_loc(allocator, ptr, new_size, old_size, loc, ...) allocator_resize_opt(allocator, ptr, new_size, old_size, loc, (Allocator_Opt){ __VA_ARGS__ })
+#define allocator_resize(allocator, ptr, new_size, old_size, ...) allocator_resize_loc(allocator, ptr, new_size, old_size, CURRENT_LOCATION, __VA_ARGS__)
 
 Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc);
 #define allocator_free_all(allocator) allocator_free_all_loc(allocator, CURRENT_LOCATION)
@@ -72,29 +75,23 @@ Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc);
 Allocator allocator_default();
 
 
-typedef struct {
+typedef struct Memory_Block {
+    struct Memory_Block *prev;
     void *base;
-    void *last_allocation;
+    usize used;
     usize capacity;
-    usize allocated;
+} Memory_Block;
+
+typedef struct {
+    Allocator block_allocator;
+    Memory_Block *current_block;
+    usize total_used;
+    usize total_capacity;
+    usize minimum_block_size;
 } Arena_Allocator;
 
-void allocator_arena_init(Arena_Allocator *arena, void *buffer, usize buffer_size);
-Allocator allocator_arena(Arena_Allocator *arena);
-
-
-typedef struct Dynamic_Arena_Block {
-    Arena_Allocator arena;
-    struct Dynamic_Arena_Block *next;
-} Dynamic_Arena_Block;
-
-typedef struct {
-    Dynamic_Arena_Block *blocks;
-    Dynamic_Arena_Block *oob_blocks;
-    isize blocks_count;
-    isize oob_blocks_count;
-    usize default_block_size;
-} Dynamic_Arena_Allocator;
+Allocator_Error allocator_arena_init(Arena_Allocator *arena, Allocator block_allocator, usize minimum_block_reserved);
+Allocator_Error allocator_arena_buffer_init(Arena_Allocator *arena, void *buffer, usize buffer_size);
 
 
 typedef enum {
@@ -149,15 +146,15 @@ typedef struct {
     int invalid_count;
     usize allocated;
     usize freed;
-} Testing_Allocator;
+} Tracking_Allocator;
 
-void allocator_testing_init(Testing_Allocator *testing, Allocator tested_allocator);
-Allocator allocator_testing(Testing_Allocator *testing);
+void allocator_tracking_init(Tracking_Allocator *t, Allocator tested_allocator);
+Allocator allocator_tracking(Tracking_Allocator *t);
 
-b8 allocator_testing_print_results(Testing_Allocator *t, FILE *file, b8 print_all);
+b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all);
 
 // Destroy linked lists for allocations and invalid commands. Doesn't free tested_allocator.
-void allocator_testing_destroy(Testing_Allocator *testing);
+void allocator_tracking_destroy(Tracking_Allocator *t);
 
 
 #ifdef ALLOCATOR_IMPLEMENTATION

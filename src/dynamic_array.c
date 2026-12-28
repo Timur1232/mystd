@@ -11,13 +11,14 @@ void da_grow_if_needed(void *da, isize target_capacity, Location loc)
     void **items_ptr = da_get_items_ptr(da);
     if (da_base->capacity < target_capacity) {
         u64 bits_needed = next_pow2_u64(target_capacity);
+        isize old_size = da_base->capacity;
         if (1 << bits_needed < DA_DEFAULT_CAPACITY) {
             da_base->capacity = DA_DEFAULT_CAPACITY;
         } else {
             da_base->capacity = 1 << bits_needed;
         }
         Allocator_Error err;
-        *items_ptr = allocator_resize_loc(da_base->allocator, *items_ptr, da_base->capacity * da_base->item_size, loc, .err = &err);
+        *items_ptr = allocator_resize_loc(da_base->allocator, *items_ptr, da_base->capacity * da_base->item_size, old_size, loc, .err = &err);
         assert(err == Allocator_Error_None);
     }
 }

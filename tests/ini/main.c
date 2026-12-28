@@ -6,10 +6,11 @@
 
 int main()
 {
-    Testing_Allocator testing_allocator = {0};
-    allocator_testing_init(&testing_allocator, allocator_default());
+    Tracking_Allocator tracking_allocator = {0};
+    allocator_tracking_init(&tracking_allocator, allocator_default());
 
-    Allocator allocator = allocator_testing(&testing_allocator);
+    Allocator allocator = allocator_tracking(&tracking_allocator);
+    // Allocator allocator = allocator_default();
 
     Ini_Config ini = {0};
     ini_init(&ini, allocator);
@@ -44,7 +45,7 @@ int main()
     ini_destroy(&ini);
     // allocator_free_all(allocator);
 
-    allocator_testing_print_results(&testing_allocator, stderr, true);
+    allocator_tracking_print_results(&tracking_allocator, stderr, true);
 
-    allocator_testing_destroy(&testing_allocator);
+    allocator_tracking_destroy(&tracking_allocator);
 }
