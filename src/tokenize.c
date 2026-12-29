@@ -2,6 +2,7 @@
 #define _TOKENIZE_C_
 
 #include "../tokenize.h"
+#include "../util.h"
 #include <ctype.h>
 
 
@@ -19,6 +20,7 @@ TZ_Savepoint tz_savepoint(TZ_Tokenizer *t)
     sp.offset = t->offset;
     sp.line = t->current_line;
     sp.column = t->current_column;
+    sp.sol_offset = t->sol_offset;
     return sp;
 }
 
@@ -29,6 +31,7 @@ TZ_Savepoint tz_token_savepoint(TZ_Tokenizer *t)
     sp.offset = t->offset;
     sp.line = t->token_line;
     sp.column = t->token_column;
+    sp.sol_offset = t->sol_offset;
     return sp;
 }
 
@@ -38,6 +41,7 @@ void tz_restore(TZ_Tokenizer *t, TZ_Savepoint sp)
     t->offset = sp.offset;
     t->current_line = sp.line;
     t->current_column = sp.column;
+    t->sol_offset = sp.sol_offset;
 }
 
 
@@ -54,6 +58,7 @@ char tz_consume_char(TZ_Tokenizer *t)
     if (tz_peek_char(t) == '\n') {
         t->current_line += 1;
         t->current_column = 0;
+        t->sol_offset = t->offset + 1;
     }
     t->offset += 1;
     return t->str.data[t->offset-1];
@@ -101,12 +106,15 @@ static TZ_Token_Type predict_token_type_by_start_char(TZ_Tokenizer *t, char ch)
 }
 
 
-b8 tz_next(TZ_Tokenizer *t, TZ_Token *token)
+b8 tz_next_atom(TZ_Tokenizer *t)
 {
+    b8 ret = true;
+
     if (!tz_skip_white_space(t)) return false;
 
-    *token = (TZ_Token){0};
-    token->str = sv_from_parts(t->str.data + t->offset, 1);
+    t->current_token = (TZ_Token){0};
+    TZ_Token token = {0};
+    token.str = sv_from_parts(t->str.data + t->offset, 1);
 
     t->token_line = t->current_line;
     t->token_column = t->current_column;
@@ -116,41 +124,59 @@ b8 tz_next(TZ_Tokenizer *t, TZ_Token *token)
 
     switch (predict_token_type_by_start_char(t, ch)) {
         case TZ_Token_Type_Ident: {
-            token->type = TZ_Token_Type_Ident;
+            token.type = TZ_Token_Type_Ident;
             while (tz_valid(t) && (isalnum(tz_peek_char(t)) || tz_peek_char(t) == '_')) {
-                token->str.count += 1;
+                token.str.count += 1;
                 if (!tz_consume_char(t)) break;
             }
         } break;
 
         case TZ_Token_Type_Int: {
-            token->type = TZ_Token_Type_Int;
+            token.type = TZ_Token_Type_Int;
             while (tz_valid(t)) {
                 if (!isnum(tz_peek_char(t))) {
                     break;
                 }
                 if (!tz_consume_char(t)) break;
-                token->str.count += 1;
+                token.str.count += 1;
             }
         } break;
 
         case TZ_Token_Type_Spec: {
-            token->type = TZ_Token_Type_Spec;
+            token.type = TZ_Token_Type_Spec;
         } break;
 
         case TZ_Token_Type_NL: {
-            token->type = TZ_Token_Type_NL;
+            token.type = TZ_Token_Type_NL;
         } break;
 
         default: {
-            token->str.data = NULL;
-            token->str.count = 0;
-            token->type = TZ_Token_Type_None;
-            return false;
+            token.str.data = NULL;
+            token.str.count = 0;
+            token.type = TZ_Token_Type_None;
+            return_defer(false);
         }
     }
 
-    return true;
+defer:
+    t->current_token = token;
+    return ret;
+}
+
+
+b8 tz_consume_atom(TZ_Tokenizer *t)
+{
+    return tz_next_atom(t);
+}
+
+
+TZ_Token_Type tz_peek_atom(TZ_Tokenizer *t)
+{
+    TZ_Token_Type res = TZ_Token_Type_None;
+    TZ_Savepoint sp = tz_savepoint(t);
+    if (tz_next_atom(t)) res = t->current_token.type;
+    tz_restore(t, sp);
+    return res;
 }
 
 
@@ -190,14 +216,75 @@ b8 tz_expect_str_opt(TZ_Tokenizer *t, String_View sv, TZ_Expect_Opt opt)
 }
 
 
+b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
+{
+    b8 ret = true;
+    TZ_Savepoint sp = tz_savepoint(t);
+
+    if (opt.quote) *opt.quote = 0;
+
+    const char *quotes_set = opt.quotes_set;
+    if (!quotes_set) quotes_set = "'\"`";
+
+    isize quotes_count = strlen(quotes_set);
+
+    if (!tz_next_atom(t)) return_defer(false);
+    if (t->current_token.type != TZ_Token_Type_Spec) return_defer(false);
+
+    char parsed_quote = t->current_token.str.data[0];
+    char quote = 0;
+    for (isize i = 0; i < quotes_count; i += 1) {
+        if (quotes_set[i] == parsed_quote) {
+            quote = parsed_quote;
+            break;
+        }
+    }
+
+    if (quote == 0) return_defer(false);
+    if (opt.quote) *opt.quote = quote;
+
+    isize start_offset = t->offset;
+
+    bool found = false;
+    while (tz_next_atom(t)) {
+        if (t->current_token.type == TZ_Token_Type_Spec) {
+            found = true;
+            break;
+        }
+    }
+
+    if (!found) return_defer(false);
+
+    parsed_quote = t->current_token.str.data[0];
+    if (parsed_quote != quote) return_defer(false);
+
+    isize end_offset = t->offset - 1;
+    String_View string = {0};
+    string.count = end_offset - start_offset;
+    string.data = t->str.data + start_offset;
+
+    t->current_token.str = string;
+    t->current_token.type = TZ_Token_Type_Compound;
+
+    ret = true;
+
+defer:
+    if (!ret) {
+        tz_restore(t, sp);
+    }
+    return ret;
+}
+
+
 const char *tz_token_type_name(TZ_Token_Type type)
 {
     switch (type) {
-        case TZ_Token_Type_Ident:  return "Ident";
-        case TZ_Token_Type_Int:    return "Int";
-        case TZ_Token_Type_Spec:   return "Spec";
-        case TZ_Token_Type_NL:     return "New line";
-        case TZ_Token_Type_None:   return "None";
+        case TZ_Token_Type_Ident:    return "Ident";
+        case TZ_Token_Type_Int:      return "Int";
+        case TZ_Token_Type_Spec:     return "Spec";
+        case TZ_Token_Type_NL:       return "New line";
+        case TZ_Token_Type_None:     return "None";
+        case TZ_Token_Type_Compound: return "Compound";
         case _TZ_Token_Type_Count: break;
     }
     return "UNKNOWN";

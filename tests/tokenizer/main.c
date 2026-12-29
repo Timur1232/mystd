@@ -19,7 +19,7 @@ typedef struct {
 
 int main()
 {
-    String_View sv = SV_LIT("123 123.2 {asdf _asdfSd323S { 123.123.123.\n }323 {\n { sl.df-s()   \tsd\n } .34");
+    String_View sv = SV_LIT("123 123.2 { asdf = @ bebebe bobobo @ _asdfSd323S { 123.123.123.\n }323 {\n { sl.df-s()   \tsd\n } .34");
     printf("--------------------------------------------------\n");
     printf(SV_FMT"\n", SV_ARG(sv));
     printf("--------------------------------------------------\n");
@@ -34,14 +34,19 @@ int main()
     Savepoints sps = {0};
     da_init_default(&sps);
 
-    TZ_Token token = {0};
-    while (tz_next(&t, &token)) {
+    while (tz_next_atom(&t)) {
+        TZ_Token token = t.current_token;
         if (token.type == TZ_Token_Type_Spec) {
-            if (token.str.data[0] == '{') {
+            char ch = token.str.data[0];
+            if (ch == '{') {
                 TZ_Savepoint sp = tz_token_savepoint(&t);
                 da_append(&sps, &sp);
-            } else if (token.str.data[0] == '}') {
+            } else if (ch == '}') {
                 da_pop(&sps);
+            } else if (ch == '=') {
+                char quote;
+                assert(tz_expect_quoted_string(&t, .quotes_set = "*@%", .quote = &quote));
+                printf("Quoted string: %c"SV_FMT"%c\n", quote, SV_ARG(t.current_token.str), quote);
             }
         }
         printf(TZ_POS_FMT": "SV_FMT" (%s)\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(token.str), tz_token_type_name(token.type));

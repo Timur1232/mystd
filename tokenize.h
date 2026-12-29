@@ -15,23 +15,38 @@
 
 
 typedef enum {
+    // Atomic tokens
     TZ_Token_Type_None = 0,
     TZ_Token_Type_Ident,
     TZ_Token_Type_Int,
     TZ_Token_Type_Spec,
-    TZ_Token_Type_NL,          // will be returned by tz_next only if new_line_as_token is set to true
-    //
+    TZ_Token_Type_NL,           // Will be returned by tz_next only if new_line_as_token is set to true.
+
+    TZ_Token_Type_Compound,     // Compound token that consist of atomic tokes listed above.
+
     _TZ_Token_Type_Count,
 } TZ_Token_Type;
+
+const char *tz_token_type_name(TZ_Token_Type type);
 
 
 typedef struct {
     String_View str;
-    isize offset;
+    TZ_Token_Type type;
+} TZ_Token;
+
+typedef struct {
+    TZ_Token current_token;
+    String_View str;
+    isize offset;               // Current offset to str. Points right after parsed token.
+
     isize current_line;
     isize current_column;
     isize token_line;
     isize token_column;
+
+    isize sol_offset;           // Offset of start of the line.
+
     b8 new_line_as_token;
 } TZ_Tokenizer;
 
@@ -40,13 +55,8 @@ typedef struct {
     isize offset;
     isize line;
     isize column;
+    isize sol_offset;           // Offset of start of the line.
 } TZ_Savepoint;
-
-
-typedef struct {
-    String_View str;
-    TZ_Token_Type type;
-} TZ_Token;
 
 
 // Use case:
@@ -74,8 +84,12 @@ b8 tz_valid(TZ_Tokenizer *t);
 // Consumes whitespace. Returns true if tokenizer has something after consumed whitespace, otherwise false.
 b8 tz_skip_white_space(TZ_Tokenizer *t);
 
-// Get next token. Will skip whitespace and consumes `token.str.count` bytes.
-b8 tz_next(TZ_Tokenizer *t, TZ_Token *token);
+// Get next atom token. Will skip whitespace and consumes `current_token.str.count` bytes.
+// Returs false if unable to get next token (reached the end of str).
+b8 tz_next_atom(TZ_Tokenizer *t);
+
+// Peek next atom token type. Doesn't consume it.
+TZ_Token_Type tz_peek_atom(TZ_Tokenizer *t);
 
 typedef struct {
     b8 skip_ws;
@@ -100,9 +114,18 @@ char tz_peek_char(TZ_Tokenizer *t);
 // Returns char count that was accually consumed.
 int tz_consume_n_char(TZ_Tokenizer *t, int n);
 
-const char *tz_token_type_name(TZ_Token_Type type);
-
 b8 isnum(char ch);
+
+
+typedef struct {
+    const char *quotes_set;     // Quotes set to match against. If set to nil, then uses default: ', ", `.
+    char *quote;                // Writes parsed quote from passedd set or default ones.
+} TZ_Quoted_Opt;
+
+// Expect quoted string. Default quotes: ', ", `.
+// If opt.quote is not nil, then writes what quote was parsed.
+b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt);
+#define tz_expect_quoted_string(t, ...) tz_expect_quoted_string_opt(t, (TZ_Quoted_Opt){__VA_ARGS__})
 
 
 #ifdef TOKENIZE_IMPLEMENTATION
