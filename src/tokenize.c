@@ -238,6 +238,43 @@ b8 tz_expect_str_opt(TZ_Tokenizer *t, String_View sv, TZ_Expect_Opt opt)
 }
 
 
+b8 tz_expect_atom(TZ_Tokenizer *t, TZ_Token_Type type)
+{
+    TZ_Savepoint sp = tz_savepoint(t);
+    tz_next_atom(t);
+    if (t->current_token.type != type) {
+        tz_restore(t, sp);
+        return false;
+    }
+    return true;
+}
+
+
+b8 tz_expect_ident(TZ_Tokenizer *t)
+{
+    return tz_expect_atom(t, TZ_Token_Type_Ident);
+}
+
+
+b8 tz_expect_int(TZ_Tokenizer *t)
+{
+    return tz_expect_atom(t, TZ_Token_Type_Int);
+}
+
+
+b8 tz_expect_spec(TZ_Tokenizer *t)
+{
+    return tz_expect_atom(t, TZ_Token_Type_Spec);
+}
+
+
+b8 tz_expect_new_line(TZ_Tokenizer *t)
+{
+    assert(t->new_line_as_token);
+    return tz_expect_atom(t, TZ_Token_Type_NL);
+}
+
+
 b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
 {
     b8 ret = true;
