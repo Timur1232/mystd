@@ -1,9 +1,9 @@
-#ifndef _TOKENIZE_C_
-#define _TOKENIZE_C_
+#include "tokenize.h"
 
-#include "../tokenize.h"
-#include "../util.h"
 #include <ctype.h>
+#include <string.h>
+
+#include "util.h"
 
 
 TZ_Tokenizer tz_create(String_View str)
@@ -132,7 +132,7 @@ static TZ_Token_Type predict_token_type_by_start_char(TZ_Tokenizer *t, char ch)
 
 b8 tz_next_atom(TZ_Tokenizer *t)
 {
-    b8 ret = true;
+    b8 result = true;
 
     if (!tz_skip_white_space(t)) return false;
 
@@ -188,7 +188,7 @@ b8 tz_next_atom(TZ_Tokenizer *t)
 
 defer:
     t->current_token = token;
-    return ret;
+    return result;
 }
 
 
@@ -277,7 +277,7 @@ b8 tz_expect_new_line(TZ_Tokenizer *t)
 
 b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
 {
-    b8 ret = true;
+    b8 result = true;
     TZ_Savepoint sp = tz_savepoint(t);
 
     if (!tz_skip_white_space(t)) return_defer(false);
@@ -330,13 +330,13 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
 
     if (opt.quote) *opt.quote = quote;
 
-    ret = true;
+    result = true;
 
 defer:
-    if (!ret) {
+    if (!result) {
         tz_restore(t, sp);
     }
-    return ret;
+    return result;
 }
 
 
@@ -377,5 +377,3 @@ const char *tz_token_type_name(TZ_Token_Type type)
     }
     return "UNKNOWN";
 }
-
-#endif // _TOKENIZE_C_

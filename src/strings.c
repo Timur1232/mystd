@@ -1,7 +1,6 @@
-#ifndef _STRINGS_C_
-#define _STRINGS_C_
+#include "strings.h"
 
-#include "../strings.h"
+#include <string.h>
 
 int sv_cmp(String_View sv1, String_View sv2)
 {
@@ -35,6 +34,3 @@ void sv_destroy_loc(String_View sv, Allocator allocator, Location loc)
 {
     allocator_free_loc(allocator, (void*)sv.data, loc);
 }
-
-
-#endif // _STRINGS_C_

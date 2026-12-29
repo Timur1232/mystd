@@ -1,7 +1,6 @@
-#ifndef _DYNAMIC_ARRAY_C_
-#define _DYNAMIC_ARRAY_C_
+#include "dynamic_array.h"
 
-#include "../dynamic_array.h"
+#include <string.h>
 
 
 void da_grow_if_needed(void *da, isize target_capacity, Location loc)
@@ -74,5 +73,3 @@ Allocator_Error da_free_loc(void *da, Location loc)
     *items_ptr = NULL;
     return allocator_free_loc(da_base->allocator, *items_ptr, loc);
 }
-
-#endif // _DYNAMIC_ARRAY_C_

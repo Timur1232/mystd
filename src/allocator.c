@@ -1,11 +1,10 @@
-#ifndef _ALLOCATOR_C_
-#define _ALLOCATOR_C_
+#include "allocator.h"
 
 #include <string.h>
 #include <stdio.h>
 
-#include "../allocator.h"
-#include "../ints.h"
+#include "ints.h"
+#include "bits.h"
 
 // ====================[Utils]==================== //
 
@@ -165,6 +164,7 @@ void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocat
     Allocation_Mode mode = Allocation_Mode_Alloc;
     if (opt.non_zeroed) mode = Allocation_Mode_Alloc_Non_Zeroed;
     usize alignment = opt.alignment == 0 ? 1 : opt.alignment;
+    MY_ASSERT_LOC(is_power_of_two_uintptr(alignment), loc);
     return proc(allocator.allocator_data, mode, size, alignment, NULL, 0, opt.err, loc);
 }
 
@@ -186,6 +186,7 @@ void *allocator_resize_opt(Allocator allocator, void *ptr, usize new_size, usize
     Allocation_Mode mode = Allocation_Mode_Resize;
     if (opt.non_zeroed) mode = Allocation_Mode_Resize_Non_Zeroed;
     usize alignment = opt.alignment == 0 ? 1 : opt.alignment;
+    MY_ASSERT_LOC(is_power_of_two_uintptr(alignment), loc);
     return proc(allocator.allocator_data, mode, new_size, alignment, ptr, old_size, opt.err, loc);
 }
 
@@ -205,7 +206,7 @@ Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc)
 
 Memory_Block *allocator_memory_block_new(usize reserved, Allocator block_allocator, Allocator_Error *err, Location loc)
 {
-    assert(block_allocator.proc != NULL);
+    MY_ASSERT_LOC(block_allocator.proc != NULL, loc);
 
     if (err) *err = Allocator_Error_None;
 
@@ -264,7 +265,7 @@ void allocator_arena_free_to_last_block(Arena_Allocator *arena, Location loc)
 
 void allocator_arena_destroy(Arena_Allocator *arena, Location loc)
 {
-    assert(arena->block_allocator.proc != NULL);
+    MY_ASSERT_LOC(arena->block_allocator.proc != NULL, loc);
     allocator_arena_free_to_last_block(arena, loc);
     allocator_free_loc(arena->block_allocator, arena->current_block, loc);
     arena->total_capacity = 0;
@@ -455,7 +456,7 @@ static void tracking_append_invalid_command(Tracking_Allocator *t, void *memory,
     Allocator allocator = allocator_default();
     Allocator_Error err1;
     Invalid_Command *ic = allocator_alloc(allocator, sizeof(Single_Allocation), .err = &err1);
-    assert(err1 == Allocator_Error_None);
+    MY_ASSERT(err1 == Allocator_Error_None);
 
     ic->mode = mode;
     ic->type = type;
@@ -468,7 +469,7 @@ static void tracking_append_invalid_command(Tracking_Allocator *t, void *memory,
     t->invalid_count += 1;
 
     if (t->invalid_tail == NULL) {
-        assert(t->invalid_head == NULL);
+        MY_ASSERT(t->invalid_head == NULL);
         t->invalid_head = ic;
         t->invalid_tail = ic;
     } else {
@@ -483,7 +484,7 @@ static void tracking_append_allocation(Tracking_Allocator *t, void *ptr, usize s
     Allocator allocator = allocator_default();
     Allocator_Error err;
     Single_Allocation *a = allocator_alloc(allocator, sizeof(Single_Allocation), .err = &err);
-    assert(err == Allocator_Error_None);
+    MY_ASSERT(err == Allocator_Error_None);
 
     a->ptr = ptr;
     a->size = size;
@@ -495,7 +496,7 @@ static void tracking_append_allocation(Tracking_Allocator *t, void *ptr, usize s
     t->allocation_count += 1;
 
     if (t->allocations_tail == NULL) {
-        assert(t->allocations_head == NULL);
+        MY_ASSERT(t->allocations_head == NULL);
         t->allocations_head = a;
         t->allocations_tail = a;
     } else {
@@ -624,7 +625,7 @@ b8 allocator_tracking_ok(Tracking_Allocator *t)
 
 void allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all)
 {
-    assert(t->freed <= t->allocated && "Something gone horribly wrong.");
+    MY_ASSERT(t->freed <= t->allocated && "Something gone horribly wrong.");
 
     fprintf(file, "\n== TRACKING ALLOCATOR RESULTS ==\n\n");
     fprintf(file, "Allocation count: %d\n", t->allocation_count);
@@ -717,7 +718,7 @@ void allocator_tracking_destroy(Tracking_Allocator *testing)
     Single_Allocation *ait_next = NULL;
     while (ait) {
         ait_next = ait->next;
-        assert(allocator_free(allocator, ait) == Allocator_Error_None);
+        MY_ASSERT(allocator_free(allocator, ait) == Allocator_Error_None);
         ait = ait_next;
     }
 
@@ -725,7 +726,7 @@ void allocator_tracking_destroy(Tracking_Allocator *testing)
     Invalid_Command *iit_next = NULL;
     while (iit) {
         iit_next = iit->next;
-        assert(allocator_free(allocator, iit) == Allocator_Error_None);
+        MY_ASSERT(allocator_free(allocator, iit) == Allocator_Error_None);
         iit = iit_next;
     }
 
@@ -785,6 +786,3 @@ const char *invalid_command_type_str(Invalid_Command_Type type)
     }
     return "UNKNOWN";
 }
-
-
-#endif // _ALLOCATOR_C_

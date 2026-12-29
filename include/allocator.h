@@ -1,7 +1,6 @@
 #ifndef _ALLOCATOR_H_
 #define _ALLOCATOR_H_
 
-#include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
 
@@ -56,17 +55,21 @@ typedef struct {
     b8 non_zeroed;
 } Allocator_Opt;
 
+// Allocate `size` bytes with provided allocator. If `allocator.proc` is `NULL`, then `allocator_default()` will be used.
 void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocator_Opt opt);
 #define allocator_alloc_loc(allocator, size, loc, ...) allocator_alloc_opt(allocator, size, loc, (Allocator_Opt){ __VA_ARGS__ })
 #define allocator_alloc(allocator, size, ...) allocator_alloc_loc(allocator, size, CURRENT_LOCATION, __VA_ARGS__)
 
+// Free `ptr` with provided allocator. If `allocator.proc` is `NULL`, then `allocator_default()` will be used.
 Allocator_Error allocator_free_loc(Allocator allocator, void *ptr, Location loc);
 #define allocator_free(allocator, ptr) allocator_free_loc(allocator, ptr, CURRENT_LOCATION)
 
+// Resize `ptr` with `new_size` with provided allocator. If `allocator.proc` is `NULL`, then `allocator_default()` will be used.
 void *allocator_resize_opt(Allocator allocator, void *ptr, usize new_size, usize old_size, Location loc, Allocator_Opt opt);
 #define allocator_resize_loc(allocator, ptr, new_size, old_size, loc, ...) allocator_resize_opt(allocator, ptr, new_size, old_size, loc, (Allocator_Opt){ __VA_ARGS__ })
 #define allocator_resize(allocator, ptr, new_size, old_size, ...) allocator_resize_loc(allocator, ptr, new_size, old_size, CURRENT_LOCATION, __VA_ARGS__)
 
+// Free all memory allocated with this allocator. If `allocator.proc` is `NULL`, then `allocator_default()` will be used.
 Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc);
 #define allocator_free_all(allocator) allocator_free_all_loc(allocator, CURRENT_LOCATION)
 
@@ -204,9 +207,5 @@ void allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 prin
 // Destroy linked lists for allocations and invalid commands. Doesn't free tested_allocator.
 void allocator_tracking_destroy(Tracking_Allocator *t);
 
-
-#ifdef ALLOCATOR_IMPLEMENTATION
-#include "src/allocator.c"
-#endif // ALLOCATOR_IMPLEMENTATION
 
 #endif // _ALLOCATOR_H_

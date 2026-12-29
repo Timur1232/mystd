@@ -3,28 +3,9 @@
 
 #include <stdio.h>
 
-#ifdef INI_DEPS_IMPLEMENTATION
-#   define TOKENIZE_IMPLEMENTATION
-#   define TOKENIZE_DEPS_IMPLEMENTATION
-
-#   define ALLOCATOR_IMPLEMENTATION
-
-#   define DA_IMPLEMENTATION
-#   define DA_DEPS_IMPLEMENTATION
-
-#   define STRINGS_IMPLEMENTATION
-#   define STRINGS_DEPS_IMPLEMENTATION
-
-#   include "tokenize.h"
-#   include "allocator.h"
-#   include "dynamic_array.h"
-#   include "strings.h"
-#endif // INI_DEPS_IMPLEMENTATION
-
 #include "dynamic_array.h"
 #include "allocator.h"
 #include "strings.h"
-
 #include "ints.h"
 
 typedef struct {
@@ -57,9 +38,5 @@ Ini_Elem *ini_find_elem(Ini_Section *section, String_View key);
 b8 ini_load_from_file(Ini_Config *ini, FILE *file);
 b8 ini_load_from_path(Ini_Config *ini, String_View path);
 
-
-#ifdef INI_IMPLEMENTATION
-#include "src/ini.c"
-#endif // INI_IMPLEMENTATION
 
 #endif // _INI_CONFIG_H_

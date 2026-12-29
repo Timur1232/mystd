@@ -5,12 +5,6 @@
 
 #include <stdio.h>
 
-#ifdef TOKENIZE_DEPS_IMPLEMENTATION
-#   define STRINGS_IMPLEMENTATION
-#   define STRINGS_DEPS_IMPLEMENTATION
-#   include "strings.h"
-#endif // TOKENIZE_DEPS_IMPLEMENTATION
-
 #include "strings.h"
 #include "ints.h"
 
@@ -190,9 +184,5 @@ typedef struct {
 b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt);
 #define tz_expect_quoted_string(t, ...) tz_expect_quoted_string_opt(t, (TZ_Quoted_Opt){__VA_ARGS__})
 
-
-#ifdef TOKENIZE_IMPLEMENTATION
-#include "src/tokenize.c"
-#endif // TOKENIZE_IMPLEMENTATION
 
 #endif // _TOKENIZE_H_

@@ -1,0 +1,8 @@
+#include "allocator.c"
+#include "bit_matrix.c"
+#include "bits.c"
+#include "dynamic_array.c"
+#include "ini_config.c"
+#include "strings.c"
+#include "tokenize.c"
+#include "util.c"

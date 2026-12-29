@@ -1,12 +1,11 @@
-#ifndef _INI_CONFIG_C_
-#define _INI_CONFIG_C_
+#include "ini_config.h"
 
-#include "../tokenize.h"
-#include "../allocator.h"
-#include "../dynamic_array.h"
-#include "../strings.h"
+#include <string.h>
 
-#include "../ini.h"
+#include "tokenize.h"
+#include "allocator.h"
+#include "dynamic_array.h"
+#include "strings.h"
 
 void ini_init(Ini_Config *ini, Allocator allocator)
 {
@@ -211,5 +210,3 @@ b8 ini_load_from_path(Ini_Config *ini, String_View path)
     (void)path;
     assert(0 && "ini_load_from_path not implemented");
 }
-
-#endif // _INI_CONFIG_C_

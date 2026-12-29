@@ -36,15 +36,6 @@
 #ifndef _DYNAMIC_ARRAY_H_
 #define _DYNAMIC_ARRAY_H_
 
-#include <string.h>
-
-#ifdef DA_DEPS_IMPLEMENTATION
-#   define ALLOCATOR_IMPLEMENTATION
-#   define BITS_IMPLEMENTATION
-#   include "allocator.h"
-#   include "bits.h"
-#endif // DA_DEPS_IMPLEMENTATION
-
 #include "allocator.h"
 #include "bits.h"
 #include "util.h"
@@ -144,10 +135,5 @@ Allocator_Error da_free_loc(void *da, Location loc);
 
 // Gets pointer to items stored in array. Used for type punning inside all da_* procs.
 #define da_get_items_ptr(da) ((da) + sizeof(Dynamic_Array_Base))
-
-
-#ifdef DA_IMPLEMENTATION
-#include "src/dynamic_array.c"
-#endif // DA_IMPLEMENTATION
 
 #endif // _DYNAMIC_ARRAY_H_

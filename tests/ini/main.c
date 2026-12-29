@@ -1,6 +1,4 @@
-#define INI_IMPLEMENTATION
-#define INI_DEPS_IMPLEMENTATION
-#include "../../ini.h"
+#include "ini_config.h"
 
 #include <stdio.h>
 

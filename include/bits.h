@@ -24,11 +24,10 @@
 u8 rotate_left_u8(u8 a, uint size, uint offset);
 u8 rotate_right_u8(u8 a, uint size, uint offset);
 
+b32 is_power_of_two_u32(u32 x);
+b32 is_power_of_two_uintptr(uintptr x);
+
 u32 next_pow2_u32(u32 x);
 u64 next_pow2_u64(u64 x);
-
-#ifdef BITS_IMPLEMENTATION
-#include "src/bits.c"
-#endif // BITS_IMPLEMENTATION
 
 #endif // _BITS_H_

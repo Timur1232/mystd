@@ -2,19 +2,9 @@
 #ifndef _STRINGS_H_
 #define _STRINGS_H_
 
-#include "util.h"
-#include <string.h>
-
-#ifdef STRINGS_DEPS_IMPLEMENTATION
-#   define ALLOCATOR_IMPLEMENTATION
-#   define DA_IMPLEMENTATION
-#   define DA_DEPS_IMPLEMENTATION
-#   include "allocator.h"
-#   include "dynamic_array.h"
-#endif // STRINGS_DEPS_IMPLEMENTATION
-
 #include "allocator.h"
 #include "dynamic_array.h"
+#include "util.h"
 
 typedef struct {
     const char *data;
@@ -72,9 +62,5 @@ typedef struct {
 #define sb_append_sv(sb, sv) da_append_arr((sb), (sv).items, (sv).base.count)
 #define sb_append_cstr(sb, cstr) da_append_arr((sb), (cstr), strlen((cstr)))
 
-
-#ifdef STRINGS_IMPLEMENTATION
-#include "src/strings.c"
-#endif // STRINGS_IMPLEMENTATION
 
 #endif // _STRINGS_H_
