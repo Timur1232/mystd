@@ -6,11 +6,20 @@
 
 int main()
 {
+    Tracking_Allocator tracking_allocator_for_arena = {0};
+    allocator_tracking_init(&tracking_allocator_for_arena, allocator_default());
+
+    Allocator block_allocator = allocator_tracking(&tracking_allocator_for_arena);
+
+    Arena_Allocator arena = {0};
+    allocator_arena_init(&arena, block_allocator, 1024, CURRENT_LOCATION);
+
+    Allocator arena_allocator = allocator_arena(&arena);
+
     Tracking_Allocator tracking_allocator = {0};
-    allocator_tracking_init(&tracking_allocator, allocator_default());
+    allocator_tracking_init(&tracking_allocator, arena_allocator);
 
     Allocator allocator = allocator_tracking(&tracking_allocator);
-    // Allocator allocator = allocator_default();
 
     Ini_Config ini = {0};
     ini_init(&ini, allocator);
@@ -42,10 +51,15 @@ int main()
         }
     }
 
-    ini_destroy(&ini);
-    // allocator_free_all(allocator);
+    // ini_destroy(&ini);
+    allocator_free_all(allocator);
+    allocator_arena_destroy(&arena, CURRENT_LOCATION);
 
+    printf("==================================================\n");
     allocator_tracking_print_results(&tracking_allocator, stderr, true);
+    printf("==================================================\n\n");
+
+    allocator_tracking_print_results(&tracking_allocator_for_arena, stderr, true);
 
     allocator_tracking_destroy(&tracking_allocator);
 }

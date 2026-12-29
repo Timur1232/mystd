@@ -149,7 +149,7 @@ static void *heap_allocator_proc(void *allocator_data,
 Allocator allocator_default()
 {
     return (Allocator){
-        .data = NULL,
+        .allocator_data = NULL,
         .proc = heap_allocator_proc,
     };
 }
@@ -164,7 +164,8 @@ void *allocator_alloc_opt(Allocator allocator, usize size, Location loc, Allocat
     if (!proc) proc = heap_allocator_proc;
     Allocation_Mode mode = Allocation_Mode_Alloc;
     if (opt.non_zeroed) mode = Allocation_Mode_Alloc_Non_Zeroed;
-    return proc(allocator.data, mode, size, opt.alignment, NULL, 0, opt.err, loc);
+    usize alignment = opt.alignment == 0 ? 1 : opt.alignment;
+    return proc(allocator.allocator_data, mode, size, alignment, NULL, 0, opt.err, loc);
 }
 
 
@@ -173,7 +174,7 @@ Allocator_Error allocator_free_loc(Allocator allocator, void *ptr, Location loc)
     Allocator_Proc proc = allocator.proc;
     if (!proc) proc = heap_allocator_proc;
     Allocator_Error err = Allocator_Error_None;
-    proc(allocator.data, Allocation_Mode_Free, 0, 0, ptr, 0, &err, loc);
+    proc(allocator.allocator_data, Allocation_Mode_Free, 0, 0, ptr, 0, &err, loc);
     return err;
 }
 
@@ -184,7 +185,8 @@ void *allocator_resize_opt(Allocator allocator, void *ptr, usize new_size, usize
     if (!proc) proc = heap_allocator_proc;
     Allocation_Mode mode = Allocation_Mode_Resize;
     if (opt.non_zeroed) mode = Allocation_Mode_Resize_Non_Zeroed;
-    return proc(allocator.data, mode, new_size, opt.alignment, ptr, old_size, opt.err, loc);
+    usize alignment = opt.alignment == 0 ? 1 : opt.alignment;
+    return proc(allocator.allocator_data, mode, new_size, alignment, ptr, old_size, opt.err, loc);
 }
 
 
@@ -193,7 +195,7 @@ Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc)
     Allocator_Proc proc = allocator.proc;
     if (!proc) proc = heap_allocator_proc;
     Allocator_Error err = Allocator_Error_None;
-    proc(allocator.data, Allocation_Mode_Free_All, 0, 0, NULL, 0, &err, loc);
+    proc(allocator.allocator_data, Allocation_Mode_Free_All, 0, 0, NULL, 0, &err, loc);
     return err;
 }
 
@@ -201,8 +203,12 @@ Allocator_Error allocator_free_all_loc(Allocator allocator, Location loc)
 // ====================[Arena Allocator]==================== //
 
 
-static Memory_Block *allocator_arena_alloc_block(usize reserved, Allocator block_allocator, Allocator_Error *err, Location loc)
+Memory_Block *allocator_memory_block_new(usize reserved, Allocator block_allocator, Allocator_Error *err, Location loc)
 {
+    assert(block_allocator.proc != NULL);
+
+    if (err) *err = Allocator_Error_None;
+
     Allocator_Error err1;
     Memory_Block *block = allocator_alloc_loc(block_allocator, sizeof(Memory_Block) + reserved, loc, .err = &err1);
     *block = (Memory_Block){0};
@@ -218,11 +224,11 @@ static Memory_Block *allocator_arena_alloc_block(usize reserved, Allocator block
 }
 
 
-Allocator_Error allocator_arena_init(Arena_Allocator *arena, Allocator block_allocator, usize minimum_block_reserved)
+Allocator_Error allocator_arena_init(Arena_Allocator *arena, Allocator block_allocator, usize minimum_block_reserved, Location loc)
 {
     *arena = (Arena_Allocator){0};
     Allocator_Error err;
-    arena->current_block = allocator_arena_alloc_block(minimum_block_reserved, block_allocator, &err, CURRENT_LOCATION);
+    arena->current_block = allocator_memory_block_new(minimum_block_reserved, block_allocator, &err, loc);
     if (err != Allocator_Error_None) return err;
     arena->block_allocator = block_allocator;
     arena->minimum_block_size = minimum_block_reserved;
@@ -237,14 +243,40 @@ Allocator_Error allocator_arena_buffer_init(Arena_Allocator *arena, void *buffer
         return Allocator_Error_Out_Of_Memory;
     }
     arena->current_block = (Memory_Block*)buffer;
-    arena->current_block->base = buffer + sizeof(Memory_Block);
+    arena->current_block->base = (void*)((uintptr)buffer + (uintptr)sizeof(Memory_Block));
     arena->current_block->capacity = buffer_size - sizeof(Memory_Block);
     return Allocator_Error_None;
 }
 
 
-static void *allocator_arena_allocate_in_block(Memory_Block *block, usize size, usize alignment, Allocator_Error *err)
+void allocator_arena_free_to_last_block(Arena_Allocator *arena, Location loc)
 {
+    while (arena->current_block && arena->current_block->prev) {
+        Memory_Block *prev = arena->current_block->prev;
+        allocator_free_loc(arena->block_allocator, arena->current_block, loc);
+        arena->current_block = prev;
+    }
+    arena->current_block->used = 0;
+    arena->total_used = 0;
+    arena->total_capacity = arena->current_block->capacity;
+}
+
+
+void allocator_arena_destroy(Arena_Allocator *arena, Location loc)
+{
+    assert(arena->block_allocator.proc != NULL);
+    allocator_arena_free_to_last_block(arena, loc);
+    allocator_free_loc(arena->block_allocator, arena->current_block, loc);
+    arena->total_capacity = 0;
+    arena->total_used = 0;
+    arena->current_block = NULL;
+}
+
+
+void *allocator_memory_block_alloc(Memory_Block *block, usize size, usize alignment, Allocator_Error *err)
+{
+    if (err) *err = Allocator_Error_None;
+
     if (block == NULL) {
         if (err) *err = Allocator_Error_Out_Of_Memory;
         return NULL;
@@ -270,21 +302,37 @@ static void *allocator_arena_allocate_in_block(Memory_Block *block, usize size, 
 }
 
 
-static void *allocator_arena_alloc(Arena_Allocator *arena, usize new_size, usize alignment, Allocator_Error *err, Location loc)
+void *allocator_arena_alloc(Arena_Allocator *arena, usize new_size, usize alignment, Allocator_Error *err, Location loc)
 {
+    if (err) *err = Allocator_Error_None;
+
+    usize min_size = new_size > arena->minimum_block_size ? new_size : arena->minimum_block_size;
+    Allocator_Error err1;
     Memory_Block *block = arena->current_block;
     if (block == NULL) {
-        block = allocator_arena_alloc_block(arena->minimum_block_size, arena->block_allocator, err, loc);
-        if (!block) return NULL;
+        block = allocator_memory_block_new(min_size, arena->block_allocator, &err1, loc);
+        if (!block) {
+            if (err) *err = err1;
+            return NULL;
+        }
         arena->current_block = block;
+        arena->total_capacity += block->capacity;
     }
-    Allocator_Error err1;
-    void *memory = allocator_arena_allocate_in_block(block, new_size, alignment, &err1);
+    void *memory = allocator_memory_block_alloc(block, new_size, alignment, &err1);
     if (err1 == Allocator_Error_Out_Of_Memory) {
-        block = allocator_arena_alloc_block(arena->minimum_block_size, arena->block_allocator, err, loc);
-        if (!block) return NULL;
+        block = allocator_memory_block_new(min_size, arena->block_allocator, &err1, loc);
+        if (!block) {
+            if (err) *err = err1;
+            return NULL;
+        }
         block->prev = arena->current_block;
         arena->current_block = block;
+        arena->total_capacity += block->capacity;
+        memory = allocator_memory_block_alloc(block, new_size, alignment, &err1);
+        if (err) *err = err1;
+    }
+    if (err1 == Allocator_Error_None) {
+        arena->total_used += new_size;
     }
     return memory;
 }
@@ -295,6 +343,7 @@ static void *arena_allocator_proc(Arena_Allocator *arena, Allocation_Mode mode, 
     b8 zeroed = mode == Allocation_Mode_Alloc || mode == Allocation_Mode_Resize;
 
     if (err) *err = Allocator_Error_None;
+
     switch (mode) {
         case Allocation_Mode_Alloc_Non_Zeroed:
         case Allocation_Mode_Alloc: {
@@ -308,6 +357,8 @@ static void *arena_allocator_proc(Arena_Allocator *arena, Allocation_Mode mode, 
                 arena->current_block = prev;
             }
             arena->current_block->used = 0;
+            arena->total_used = 0;
+            arena->total_capacity = arena->current_block->capacity;
             return NULL;
         } break;
 
@@ -358,10 +409,39 @@ static void *arena_allocator_proc(Arena_Allocator *arena, Allocation_Mode mode, 
 }
 
 
+Arena_Savepoint allocator_arena_save(Arena_Allocator *arena)
+{
+    Arena_Savepoint sp = {0};
+    if (arena->current_block) {
+        sp.block = arena->current_block;
+        sp.saved_used = arena->current_block->used;
+    }
+    return sp;
+}
+
+
+void allocator_arena_restore(Arena_Allocator *arena, Arena_Savepoint sp)
+{
+    if (sp.block == NULL) {
+        allocator_arena_free_to_last_block(arena, CURRENT_LOCATION);
+        return;
+    }
+    Memory_Block *it = arena->current_block;
+    while (it != sp.block && it->prev) {
+        Memory_Block *prev = it->prev;
+        allocator_free(arena->block_allocator, it);
+        it = prev;
+    }
+    assert(sp.block == it);
+    it->used = sp.saved_used;
+    arena->current_block = it;
+}
+
+
 Allocator allocator_arena(Arena_Allocator *arena)
 {
     return (Allocator){
-        .data = arena,
+        .allocator_data = arena,
         .proc = (Allocator_Proc)arena_allocator_proc,
     };
 }
@@ -457,10 +537,10 @@ static void tracking_realloc(Tracking_Allocator *t, void *old_memory, void *new_
     while (it && !(it->ptr == old_memory && it->status == Single_Allocation_Status_Allocated)) it = it->next;
 
     if (!it) {
-        tracking_append_invalid_command(t, old_memory, size, mode, err, Invalid_Command_Type_Realloc_Non_Existing, loc);
+        tracking_append_invalid_command(t, old_memory, size, mode, err, Invalid_Command_Type_Resize_Non_Existing, loc);
         return;
     }
-    it->status = Single_Allocation_Status_Reallocated;
+    it->status = Single_Allocation_Status_Resized;
 
     t->freed += it->size;
     t->free_count += 1;
@@ -473,6 +553,7 @@ static void tracking_free_all_allocations(Tracking_Allocator *t)
     while (it) {
         if (it->status == Single_Allocation_Status_Allocated) {
             t->free_count += 1;
+            t->freed += it->size;
             it->status = Single_Allocation_Status_Freed;
         }
         it = it->next;
@@ -486,7 +567,7 @@ static void *tracking_allocator_proc(void *data, Allocation_Mode mode, usize new
     if (t->tested_allocator.proc == NULL) t->tested_allocator = allocator_default();
 
     Allocator_Error err1 = Allocator_Error_None;
-    void *memory = t->tested_allocator.proc(t->tested_allocator.data, mode, new_size, alignment, old_memory, old_size, &err1, loc);
+    void *memory = t->tested_allocator.proc(t->tested_allocator.allocator_data, mode, new_size, alignment, old_memory, old_size, &err1, loc);
     if (err) *err = err1;
 
     switch (mode) {
@@ -532,12 +613,20 @@ static void *tracking_allocator_proc(void *data, Allocation_Mode mode, usize new
 }
 
 
-b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all)
+b8 allocator_tracking_ok(Tracking_Allocator *t)
 {
     b8 ok = true;
+    ok &= (t->allocated != t->freed);
+    ok &= (t->invalid_count > 0);
+    return ok;
+}
+
+
+void allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all)
+{
     assert(t->freed <= t->allocated && "Something gone horribly wrong.");
 
-    fprintf(file, "\n== TESTING ALLOCATOR RESULTS ==\n\n");
+    fprintf(file, "\n== TRACKING ALLOCATOR RESULTS ==\n\n");
     fprintf(file, "Allocation count: %d\n", t->allocation_count);
     fprintf(file, "Free count:       %d\n", t->free_count);
     fprintf(file, "Allocated memory: %lu B\n", t->allocated);
@@ -548,8 +637,9 @@ b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_
     fprintf(file, "Invalid commands: %d\n", t->invalid_count);
     fprintf(file, "\n");
 
+    b32 leaks_ok = true;
     if (t->allocated != t->freed) {
-        ok = false;
+        leaks_ok = false;
         fprintf(file, "WARNING: MEMORY LEAKS! Allocated more memory than freed!\n");
         Single_Allocation *it = t->allocations_head;
         int i = 1;
@@ -565,9 +655,10 @@ b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_
     }
 
 
+    b32 invalid_ok = true;
     if (t->invalid_count > 0) {
-        ok = false;
-        fprintf(file, "ERROR: INVALID ALLOCATOR COMMANDS!\n");
+        invalid_ok = false;
+        fprintf(file, "WARNING: INVALID ALLOCATOR COMMANDS!\n");
         Invalid_Command *it = t->invalid_head;
         int i = 1;
         while (it) {
@@ -592,13 +683,13 @@ b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_
     }
 
 
-    if (ok) {
+    if (leaks_ok && invalid_ok) {
         fprintf(file, "ALL OK!\n\n");
-    } else {
+    } else if (!leaks_ok) {
         fprintf(file, "NOT OK!\n\n");
+    } else {
+        fprintf(file, "SEMI-OK!\n\n");
     }
-
-    return ok;
 }
 
 
@@ -612,7 +703,7 @@ void allocator_tracking_init(Tracking_Allocator *testing, Allocator tested_alloc
 Allocator allocator_tracking(Tracking_Allocator *testing)
 {
     return (Allocator) {
-        .data = testing,
+        .allocator_data = testing,
         .proc = tracking_allocator_proc,
     };
 }
@@ -676,9 +767,9 @@ const char *allocator_error_str(Allocator_Error err)
 const char *single_allocation_status_str(Single_Allocation_Status status)
 {
     switch (status) {
-        case Single_Allocation_Status_Allocated:   return "Allocated";
-        case Single_Allocation_Status_Reallocated: return "Reallocated";
-        case Single_Allocation_Status_Freed:       return "Freed";
+        case Single_Allocation_Status_Allocated: return "Allocated";
+        case Single_Allocation_Status_Resized:   return "Resized";
+        case Single_Allocation_Status_Freed:     return "Freed";
     }
     return "UNKNOWN";
 }
@@ -687,10 +778,10 @@ const char *single_allocation_status_str(Single_Allocation_Status status)
 const char *invalid_command_type_str(Invalid_Command_Type type)
 {
     switch (type) {
-        case Invalid_Command_Type_Freeing_Null:         return "Freeing_Null";
-        case Invalid_Command_Type_Freeing_Freed:        return "Freeing_Freed";
-        case Invalid_Command_Type_Realloc_Non_Existing: return "Realloc_Non_Existing";
-        case Invalid_Command_Type_Allocator_Error:      return "Allocator_Error";
+        case Invalid_Command_Type_Freeing_Null:        return "Freeing_Null";
+        case Invalid_Command_Type_Freeing_Freed:       return "Freeing_Freed";
+        case Invalid_Command_Type_Resize_Non_Existing: return "Resize_Non_Existing";
+        case Invalid_Command_Type_Allocator_Error:     return "Allocator_Error";
     }
     return "UNKNOWN";
 }

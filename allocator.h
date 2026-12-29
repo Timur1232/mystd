@@ -40,7 +40,7 @@ typedef void *(*Allocator_Proc)(void *allocator_data,
 
 // Allocator interface.
 typedef struct {
-    void *data;
+    void *allocator_data;
     Allocator_Proc proc;
 } Allocator;
 
@@ -82,6 +82,17 @@ typedef struct Memory_Block {
     usize capacity;
 } Memory_Block;
 
+// Allocate new block in block_allocator.
+// Allocating `reserved + sizeof(Memory_Block)` bytes and stores Memory_Block struct at the start before data.
+// Basically this:
+// ```c
+// block->base = block + sizeof(Memory_Block);
+// ```
+Memory_Block *allocator_memory_block_new(usize reserved, Allocator block_allocator, Allocator_Error *err, Location loc);
+
+// Allocate memory inside block.
+void *allocator_memory_block_alloc(Memory_Block *block, usize size, usize alignment, Allocator_Error *err);
+
 typedef struct {
     Allocator block_allocator;
     Memory_Block *current_block;
@@ -90,13 +101,50 @@ typedef struct {
     usize minimum_block_size;
 } Arena_Allocator;
 
-Allocator_Error allocator_arena_init(Arena_Allocator *arena, Allocator block_allocator, usize minimum_block_reserved);
+typedef struct {
+    Memory_Block *block;
+    usize saved_used;
+} Arena_Savepoint;
+
+Allocator allocator_arena(Arena_Allocator *arena);
+
+Allocator_Error allocator_arena_init(Arena_Allocator *arena, Allocator block_allocator, usize minimum_block_reserved, Location loc);
+
+// Initialize arena within provided buffer.
+// Stores Memory_Block struct in the begining of a buffer and the rest `buffer_size - sizeof(Memory_Block)` is free for allocations.
+// Basically this:
+// ```c
+// Memory_Block *block = buffer;
+// block->base = buffer + sizeof(Memory_Block);
+// ```
+// Thus to have exacly `n` bytes for data, you should allocate `n + sizeof(Memory_Block)` buffer for this.
 Allocator_Error allocator_arena_buffer_init(Arena_Allocator *arena, void *buffer, usize buffer_size);
+
+// Allocate requested size inside block.
+// If current block doesn't have enough memory, then it will allocate new one.
+// If requested size is bigger than minimum_block_size, then it will allocate new block with this size to fit the allocation.
+void *allocator_arena_alloc(Arena_Allocator *arena, usize size, usize alignment, Allocator_Error *err, Location loc);
+
+// Free all allocated blocks but last one.
+// When using `Allocator` interface this function is called an `allocator_free_all` call.
+void allocator_arena_free_to_last_block(Arena_Allocator *arena, Location loc);
+
+// Save current arena state.
+// If current_block is NULL, then it would return zeroed Arena_Savepoint (block = NULL and saved_used = 0).
+Arena_Savepoint allocator_arena_save(Arena_Allocator *arena);
+
+// Restore arena state by freeng all blocks up to saved in Arena_Savepoint.
+// Passing zeroed savepoint (block = NULL and saved_used = 0) is equivalent to
+// `allocator_arena_free_to_last_block` or `allocator_free_all` call.
+void allocator_arena_restore(Arena_Allocator *arena, Arena_Savepoint sp);
+
+// Destroy all allocated memory blocks.
+void allocator_arena_destroy(Arena_Allocator *arena, Location loc);
 
 
 typedef enum {
     Single_Allocation_Status_Allocated,
-    Single_Allocation_Status_Reallocated,
+    Single_Allocation_Status_Resized,
     Single_Allocation_Status_Freed,
 } Single_Allocation_Status;
 
@@ -114,7 +162,7 @@ typedef struct Single_Allocation {
 typedef enum {
     Invalid_Command_Type_Freeing_Null,
     Invalid_Command_Type_Freeing_Freed,
-    Invalid_Command_Type_Realloc_Non_Existing,
+    Invalid_Command_Type_Resize_Non_Existing,
     Invalid_Command_Type_Allocator_Error,
 } Invalid_Command_Type;
 
@@ -151,7 +199,7 @@ typedef struct {
 void allocator_tracking_init(Tracking_Allocator *t, Allocator tested_allocator);
 Allocator allocator_tracking(Tracking_Allocator *t);
 
-b8 allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all);
+void allocator_tracking_print_results(Tracking_Allocator *t, FILE *file, b8 print_all);
 
 // Destroy linked lists for allocations and invalid commands. Doesn't free tested_allocator.
 void allocator_tracking_destroy(Tracking_Allocator *t);

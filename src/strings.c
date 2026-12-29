@@ -33,7 +33,7 @@ String_View sv_clone_loc(String_View sv, Allocator allocator, Location loc)
 
 void sv_destroy_loc(String_View sv, Allocator allocator, Location loc)
 {
-    assert(allocator_free_loc(allocator, (void*)sv.data, loc) == Allocator_Error_None);
+    allocator_free_loc(allocator, (void*)sv.data, loc);
 }
 
 

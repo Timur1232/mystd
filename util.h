@@ -16,4 +16,7 @@ typedef struct {
 
 uint align_formula(uint size, uint align);
 
+
+#define return_defer(ret_val) do { ret = ret_val; goto defer; } while (0)
+
 #endif // _UTIL_H_

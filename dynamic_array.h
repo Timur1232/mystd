@@ -131,13 +131,16 @@ void *da_append_arr_loc(void *da, void *items, isize items_count, Location loc);
 
 // Remove last elem and return pointer to it.
 // It is better to dereference returned item right away to avoid holding pointer to an empty slot.
-void *da_pop(void *da);
+void *da_pop_loc(void *da, Location loc);
+#define da_pop(da) da_pop_loc(da, CURRENT_LOCATION)
 
 // Reset dynamic array. Doesn't free memory.
-void da_clear(void *da);
+void da_clear_loc(void *da, Location loc);
+#define da_clear(da) da_clear_loc(da, CURRENT_LOCATION)
 
 // Free allocated memory and reset dynamic array.
-void da_free(void *da);
+Allocator_Error da_free_loc(void *da, Location loc);
+#define da_free(da) da_free_loc(da, CURRENT_LOCATION)
 
 // Gets pointer to items stored in array. Used for type punning inside all da_* procs.
 #define da_get_items_ptr(da) ((da) + sizeof(Dynamic_Array_Base))

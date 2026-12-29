@@ -174,8 +174,11 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
             if (existing_elem_index >= 0) {
                 Ini_Elem *elem = &current_section->elems[existing_elem_index];
                 fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(elem->key));
-                allocator_free(allocator, (void*)elem->value.data);
-                String_View new_value = sv_clone(value, allocator);
+                // TODO: Make sv_resize function to do this stuff
+                String_View new_value = {0};
+                new_value.data = allocator_resize(allocator, (void*)elem->value.data, value.count, elem->value.count);
+                new_value.count = value.count;
+                memcpy((void*)new_value.data, value.data, value.count);
                 elem->value = new_value;
                 assert(elem->value.data != NULL);
             } else {

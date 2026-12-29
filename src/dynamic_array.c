@@ -43,8 +43,9 @@ void *da_append_arr_loc(void *da, void *items, isize items_count, Location loc)
 }
 
 
-void *da_pop(void *da)
+void *da_pop_loc(void *da, Location loc)
 {
+    (void)loc;
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->count > 0);
     assert(da_base->item_size > 0);
@@ -55,22 +56,23 @@ void *da_pop(void *da)
 }
 
 
-void da_clear(void *da)
+void da_clear_loc(void *da, Location loc)
 {
+    (void)loc;
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     da_base->count = 0;
 }
 
 
-void da_free(void *da)
+Allocator_Error da_free_loc(void *da, Location loc)
 {
     Dynamic_Array_Base *da_base = (Dynamic_Array_Base*)da;
     assert(da_base->item_size > 0);
     void **items_ptr = da_get_items_ptr(da);
-    assert(allocator_free(da_base->allocator, *items_ptr) == Allocator_Error_None);
     da_base->count = 0;
     da_base->capacity = 0;
     *items_ptr = NULL;
+    return allocator_free_loc(da_base->allocator, *items_ptr, loc);
 }
 
 #endif // _DYNAMIC_ARRAY_C_
