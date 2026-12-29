@@ -4,6 +4,8 @@
 #ifndef _TOKENIZE_H_
 #define _TOKENIZE_H_
 
+#include <stdio.h>
+
 #ifdef TOKENIZE_DEPS_IMPLEMENTATION
 #   define STRINGS_IMPLEMENTATION
 #   define STRINGS_DEPS_IMPLEMENTATION
@@ -85,6 +87,25 @@ TZ_Savepoint tz_savepoint(TZ_Tokenizer *t);
 TZ_Savepoint tz_token_savepoint(TZ_Tokenizer *t);
 void tz_restore(TZ_Tokenizer *t, TZ_Savepoint sp);
 
+// Print current position for reporting.
+// Example output (after parsing "int"):
+// ```
+//     int a = 5;
+//        ^
+// ```
+void tz_print_position(FILE *file, TZ_Tokenizer *t);
+
+// Print last token position for reporting.
+// Example output (last token is Spec '='):
+// ```
+//     int a = 5;
+//           ^
+// ```
+void tz_print_token_position(FILE *file, TZ_Tokenizer *t);
+
+// Print savepoint position for reporting.
+void tz_print_savepoint_position(FILE *file, TZ_Tokenizer *t, TZ_Savepoint sp);
+
 // Check if state of tokenizer is valid for further parsing. False doesn't mean error - it means that tokenizer reached the end of str
 b8 tz_valid(TZ_Tokenizer *t);
 
@@ -122,6 +143,10 @@ char tz_peek_char(TZ_Tokenizer *t);
 int tz_consume_n_char(TZ_Tokenizer *t, int n);
 
 b8 isnum(char ch);
+
+
+String_View tz_current_line(TZ_Tokenizer *t);
+String_View tz_savepoint_line(TZ_Tokenizer *t, TZ_Savepoint sp);
 
 
 typedef struct {

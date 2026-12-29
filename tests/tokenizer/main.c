@@ -36,26 +36,28 @@ int main()
 
     while (tz_next_atom(&t)) {
         TZ_Token token = t.current_token;
-        if (token.type == TZ_Token_Type_Spec) {
+        if (token.type == TZ_Token_Type_Spec && token.variant.spec == '=') {
+            char quote;
+            assert(tz_expect_quoted_string(&t, .quotes_set = "*@%", .quote = &quote));
+            printf(TZ_POS_FMT": Quoted string: %c"SV_FMT"%c\n", TZ_TOKEN_POS_ARG(&t, file_name), quote, SV_ARG(t.current_token.str), quote);
+        } else if (token.type == TZ_Token_Type_Spec) {
             char ch = token.variant.spec;
             if (ch == '{') {
                 TZ_Savepoint sp = tz_token_savepoint(&t);
                 da_append(&sps, &sp);
             } else if (ch == '}') {
                 da_pop(&sps);
-            } else if (ch == '=') {
-                char quote;
-                assert(tz_expect_quoted_string(&t, .quotes_set = "*@%", .quote = &quote));
-                printf("Quoted string: %c"SV_FMT"%c\n", quote, SV_ARG(t.current_token.str), quote);
             }
+        } else {
+            printf(TZ_POS_FMT": "SV_FMT" (%s)\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(token.str), tz_token_type_name(token.type));
         }
-        printf(TZ_POS_FMT": "SV_FMT" (%s)\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(token.str), tz_token_type_name(token.type));
     }
 
     if (sps.base.count > 0) {
         printf("\nFound unclosed curly braces:\n");
         for (isize i = 0; i < sps.base.count; i++) {
             printf(TZ_POS_FMT": Unclosed curly brace.\n", TZ_SP_POS_ARG(&sps.items[i], file_name));
+            tz_print_savepoint_position(stdout, &t, sps.items[i]);
         }
     }
 }

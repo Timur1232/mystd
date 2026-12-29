@@ -45,6 +45,30 @@ void tz_restore(TZ_Tokenizer *t, TZ_Savepoint sp)
 }
 
 
+void tz_print_position(FILE *file, TZ_Tokenizer *t)
+{
+    String_View line = tz_current_line(t);
+    fprintf(file, SV_FMT"\n", SV_ARG(line));
+    fprintf(file, "%*s^\n", (int)t->current_column, "");
+}
+
+
+void tz_print_token_position(FILE *file, TZ_Tokenizer *t)
+{
+    String_View line = tz_current_line(t);
+    fprintf(file, SV_FMT"\n", SV_ARG(line));
+    fprintf(file, "%*s^\n", (int)t->token_column, "");
+}
+
+
+void tz_print_savepoint_position(FILE *file, TZ_Tokenizer *t, TZ_Savepoint sp)
+{
+    String_View line = tz_savepoint_line(t, sp);
+    fprintf(file, SV_FMT"\n", SV_ARG(line));
+    fprintf(file, "%*s^\n", (int)sp.column, "");
+}
+
+
 b8 tz_valid(TZ_Tokenizer *t)
 {
     return t->str.data != NULL && t->offset < t->str.count;
@@ -219,6 +243,8 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
     b8 ret = true;
     TZ_Savepoint sp = tz_savepoint(t);
 
+    if (!tz_skip_white_space(t)) return_defer(false);
+
     if (opt.quote) *opt.quote = 0;
 
     const char *quotes_set = opt.quotes_set;
@@ -239,22 +265,20 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
     }
 
     if (quote == 0) return_defer(false);
-    if (opt.quote) *opt.quote = quote;
+
+    TZ_Savepoint token_sp = tz_token_savepoint(t);
 
     isize start_offset = t->offset;
 
     bool found = false;
-    while (tz_next_atom(t)) {
-        if (t->current_token.type == TZ_Token_Type_Spec) {
+    for (char ch = tz_consume_char(t); ch; ch = tz_consume_char(t)) {
+        if (ch == quote) {
             found = true;
             break;
         }
     }
 
     if (!found) return_defer(false);
-
-    parsed_quote = t->current_token.variant.spec;
-    if (parsed_quote != quote) return_defer(false);
 
     isize end_offset = t->offset - 1;
     String_View string = {0};
@@ -264,6 +288,11 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
     t->current_token.type = TZ_Token_Type_Compound;
     t->current_token.str = string;
 
+    t->token_line = token_sp.line;
+    t->token_column = token_sp.column;
+
+    if (opt.quote) *opt.quote = quote;
+
     ret = true;
 
 defer:
@@ -271,6 +300,30 @@ defer:
         tz_restore(t, sp);
     }
     return ret;
+}
+
+
+String_View tz_current_line(TZ_Tokenizer *t)
+{
+    String_View line = {0};
+    line.data = &t->str.data[t->sol_offset];
+    for (isize i = t->offset; i < t->str.count; i++) {
+        if (t->str.data[i] == '\n') break;
+        line.count += 1;
+    }
+    return line;
+}
+
+
+String_View tz_savepoint_line(TZ_Tokenizer *t, TZ_Savepoint sp)
+{
+    String_View line = {0};
+    line.data = &t->str.data[sp.sol_offset];
+    for (isize i = sp.sol_offset; i < t->str.count; i++) {
+        if (t->str.data[i] == '\n') break;
+        line.count += 1;
+    }
+    return line;
 }
 
 
