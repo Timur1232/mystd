@@ -30,22 +30,29 @@ typedef enum {
 const char *tz_token_type_name(TZ_Token_Type type);
 
 
+// All token types will be stored in str as text.
+// Int and Spec tokens additinally parsed and stored in corresponding variant.
 typedef struct {
-    String_View str;
     TZ_Token_Type type;
+    String_View str;
+    union {
+        int integer;
+        char spec;
+    } variant;
 } TZ_Token;
 
 typedef struct {
-    TZ_Token current_token;
     String_View str;
     isize offset;               // Current offset to str. Points right after parsed token.
 
     isize current_line;
     isize current_column;
+    isize sol_offset;           // Offset to start of the line.
+
+    // Token stuff.
+    TZ_Token current_token;
     isize token_line;
     isize token_column;
-
-    isize sol_offset;           // Offset of start of the line.
 
     b8 new_line_as_token;
 } TZ_Tokenizer;
@@ -55,7 +62,7 @@ typedef struct {
     isize offset;
     isize line;
     isize column;
-    isize sol_offset;           // Offset of start of the line.
+    isize sol_offset;           // Offset to start of the line.
 } TZ_Savepoint;
 
 

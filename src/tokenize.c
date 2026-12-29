@@ -133,17 +133,21 @@ b8 tz_next_atom(TZ_Tokenizer *t)
 
         case TZ_Token_Type_Int: {
             token.type = TZ_Token_Type_Int;
+            int integer = ch - '0';
             while (tz_valid(t)) {
                 if (!isnum(tz_peek_char(t))) {
                     break;
                 }
-                if (!tz_consume_char(t)) break;
+                integer *= 10;
+                integer += tz_consume_char(t) - '0';
                 token.str.count += 1;
             }
+            token.variant.integer = integer;
         } break;
 
         case TZ_Token_Type_Spec: {
             token.type = TZ_Token_Type_Spec;
+            token.variant.spec = ch;
         } break;
 
         case TZ_Token_Type_NL: {
@@ -151,8 +155,8 @@ b8 tz_next_atom(TZ_Tokenizer *t)
         } break;
 
         default: {
-            token.str.data = NULL;
             token.str.count = 0;
+            token.str.data = NULL;
             token.type = TZ_Token_Type_None;
             return_defer(false);
         }
@@ -161,12 +165,6 @@ b8 tz_next_atom(TZ_Tokenizer *t)
 defer:
     t->current_token = token;
     return ret;
-}
-
-
-b8 tz_consume_atom(TZ_Tokenizer *t)
-{
-    return tz_next_atom(t);
 }
 
 
@@ -231,7 +229,7 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
     if (!tz_next_atom(t)) return_defer(false);
     if (t->current_token.type != TZ_Token_Type_Spec) return_defer(false);
 
-    char parsed_quote = t->current_token.str.data[0];
+    char parsed_quote = t->current_token.variant.spec;
     char quote = 0;
     for (isize i = 0; i < quotes_count; i += 1) {
         if (quotes_set[i] == parsed_quote) {
@@ -255,7 +253,7 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
 
     if (!found) return_defer(false);
 
-    parsed_quote = t->current_token.str.data[0];
+    parsed_quote = t->current_token.variant.spec;
     if (parsed_quote != quote) return_defer(false);
 
     isize end_offset = t->offset - 1;
@@ -263,8 +261,8 @@ b8 tz_expect_quoted_string_opt(TZ_Tokenizer *t, TZ_Quoted_Opt opt)
     string.count = end_offset - start_offset;
     string.data = t->str.data + start_offset;
 
-    t->current_token.str = string;
     t->current_token.type = TZ_Token_Type_Compound;
+    t->current_token.str = string;
 
     ret = true;
 

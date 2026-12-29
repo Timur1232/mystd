@@ -37,7 +37,7 @@ int main()
     while (tz_next_atom(&t)) {
         TZ_Token token = t.current_token;
         if (token.type == TZ_Token_Type_Spec) {
-            char ch = token.str.data[0];
+            char ch = token.variant.spec;
             if (ch == '{') {
                 TZ_Savepoint sp = tz_token_savepoint(&t);
                 da_append(&sps, &sp);
