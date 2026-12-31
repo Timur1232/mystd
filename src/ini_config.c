@@ -21,12 +21,10 @@ void ini_destroy(Ini_Config *ini)
 
     for (isize section_index = 0; section_index < ini->base.count; section_index++) {
         Ini_Section *section = &ini->sections[section_index];
-        // printf("Destroying section: "SV_FMT"\n", SV_ARG(section->name));
         sv_destroy(section->name, ini_allocator);
 
         for (isize elem_index = 0; elem_index < section->base.count; elem_index++) {
             Ini_Elem *elem = &section->elems[elem_index];
-            // printf("Destroying elem: "SV_FMT" = "SV_FMT"\n", SV_ARG(elem->key), SV_ARG(elem->value));
             sv_destroy(elem->key, ini_allocator);
             sv_destroy(elem->value, ini_allocator);
         }
@@ -84,25 +82,39 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
         ini->base.allocator = allocator;
     }
     TZ_Tokenizer t = tz_create(str);
+
     String_View current_section_name = {0};
     isize current_section_index = -1;
     while (tz_valid(&t)) {
+        t.new_line_as_token = false;
+
         if (tz_expect_char(&t, '[', .skip_ws = true)) { // Parse section name
             String_View section_name = {
                 .count = 0,
                 .data = t.str.data + t.offset,
             };
 
-            for (char ch = tz_consume_char(&t); ch && ch != ']'; ch = tz_consume_char(&t)) {
-                if (ch == 0) {
-                    fprintf(stderr, TZ_POS_FMT": Expected section name.\n", TZ_TOKEN_POS_ARG(&t, file_name));
-                    return false;
+            t.new_line_as_token = true;
+
+            b32 found = false;
+            while (tz_next_atom(&t)) {
+                if (t.current_token.type == TZ_Token_Type_Spec && t.current_token.variant.spec == ']') {
+                    found = true;
+                    break;
+                } else if (t.current_token.type == TZ_Token_Type_NL) {
+                    break;
                 }
-                section_name.count += 1;
+                section_name.count += t.current_token.str.count;
+            }
+            if (!found || section_name.count == 0) {
+                fprintf(stderr, TZ_POS_FMT": Expected section header. Closed bracket ']' to found.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+                tz_print_token_position(stderr, &t);
+                return false;
             }
 
-            if (section_name.count == 0) {
-                fprintf(stderr, TZ_POS_FMT": Expected section name.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+            if (!tz_expect_new_line(&t)) {
+                fprintf(stderr, TZ_POS_FMT": Expected new line after section header..\n", TZ_TOKEN_POS_ARG(&t, file_name));
+                tz_print_token_position(stderr, &t);
                 return false;
             }
 
@@ -118,78 +130,86 @@ b8 ini_parse(Ini_Config *ini, String_View str, String_View file_name)
             } else {
                 current_section_index = existing_section_index;
             }
-        } else if (tz_next_atom(&t)) { // Parse key & value
+        } else if (tz_expect_atom_ident(&t)) { // Parse key & value
             TZ_Token key_token = t.current_token;
-            if (key_token.type != TZ_Token_Type_Ident) {
-                fprintf(stderr, TZ_POS_FMT": Expected identifier as key, but found `"SV_FMT"`.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(key_token.str));
-                return false;
-            }
             if (!tz_expect_char(&t, '=', .skip_ws = true)) {
                 fprintf(stderr, TZ_POS_FMT": Expected '=' after key.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+                tz_print_token_position(stderr, &t);
                 return false;
             }
+
+            Ini_Value value = {0};
+            if (tz_expect_quoted_string(&t)) {
+                value.type = Ini_Value_Type_String;
+                value.variant.string = sv_clone(t.current_token.str, allocator);
+            } else if (tz_expect_number(&t))
 
             if (!tz_next_atom(&t)) {
                 fprintf(stderr, TZ_POS_FMT": Expected value.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+                tz_print_token_position(stderr, &t);
                 return false;
             }
-            TZ_Token value_token = t.current_token;
+            // TZ_Token value_token = t.current_token;
 
-            String_View value = value_token.str;
-
-            if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '"') {
-                value.data = value_token.str.data + 1;
-                value.count = 0;
-                for (char ch = tz_consume_char(&t); ch && ch != '"'; ch = tz_consume_char(&t)) {
-                    value.count += 1;
-                }
-            } else if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '.') {
-                if (isnum(tz_peek_char(&t))) {
-                    tz_next_atom(&t);
-                    value_token = t.current_token;
-                    value.count += value_token.str.count;
-                }
-            } else if (value_token.type == TZ_Token_Type_Int) {
-                if (tz_expect_char(&t, '.')) {
-                    value.count += 1;
-                    if (isnum(tz_peek_char(&t))) {
-                        tz_next_atom(&t);
-                        value_token = t.current_token;
-                        value.count += value_token.str.count;
-                    }
-                }
-            } else if (value_token.type != TZ_Token_Type_Ident) {
-                fprintf(stderr, TZ_POS_FMT": WARNING: Unknown value format. Reading everything until EOL.\n", TZ_TOKEN_POS_ARG(&t, file_name));
-                for (char ch = tz_consume_char(&t); ch && ch != '\n'; ch = tz_consume_char(&t)) {
-                    value.count += 1;
-                }
-            }
-
-            if (current_section_index < 0) {
-                fprintf(stderr, TZ_POS_FMT": Section header not found for element.\n", TZ_TOKEN_POS_ARG(&t, file_name));
-                return false;
-            }
-
-            Ini_Section *current_section = &ini->sections[current_section_index];
-            isize existing_elem_index = ini_find_elem_index(current_section, key_token.str);
-            if (existing_elem_index >= 0) {
-                Ini_Elem *elem = &current_section->elems[existing_elem_index];
-                fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(elem->key));
-                // TODO: Make sv_resize function to do this stuff
-                String_View new_value = {0};
-                new_value.data = allocator_resize(allocator, (void*)elem->value.data, value.count, elem->value.count);
-                new_value.count = value.count;
-                memcpy((void*)new_value.data, value.data, value.count);
-                elem->value = new_value;
-                assert(elem->value.data != NULL);
-            } else {
-                Ini_Elem new_elem = {0};
-                new_elem.key = sv_clone(key_token.str, allocator);
-                assert(new_elem.key.data != NULL);
-                new_elem.value = sv_clone(value, allocator);
-                assert(new_elem.value.data != NULL);
-                da_append(current_section, &new_elem);
-            }
+            // String_View value = value_token.str;
+            //
+            // if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '"') {
+            //     value.data = value_token.str.data + 1;
+            //     value.count = 0;
+            //     for (char ch = tz_consume_char(&t); ch && ch != '"'; ch = tz_consume_char(&t)) {
+            //         value.count += 1;
+            //     }
+            // } else if (value_token.type == TZ_Token_Type_Spec && value_token.str.data[0] == '.') {
+            //     if (isnum(tz_peek_char(&t))) {
+            //         tz_next_atom(&t);
+            //         value_token = t.current_token;
+            //         value.count += value_token.str.count;
+            //     }
+            // } else if (value_token.type == TZ_Token_Type_Int) {
+            //     if (tz_expect_char(&t, '.')) {
+            //         value.count += 1;
+            //         if (isnum(tz_peek_char(&t))) {
+            //             tz_next_atom(&t);
+            //             value_token = t.current_token;
+            //             value.count += value_token.str.count;
+            //         }
+            //     }
+            // } else if (value_token.type != TZ_Token_Type_Ident) {
+            //     fprintf(stderr, TZ_POS_FMT": WARNING: Unknown value format. Reading everything until EOL.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+            //     for (char ch = tz_consume_char(&t); ch && ch != '\n'; ch = tz_consume_char(&t)) {
+            //         value.count += 1;
+            //     }
+            // }
+            //
+            // if (current_section_index < 0) {
+            //     fprintf(stderr, TZ_POS_FMT": Section header not found for element.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+            //     return false;
+            // }
+            //
+            // Ini_Section *current_section = &ini->sections[current_section_index];
+            // isize existing_elem_index = ini_find_elem_index(current_section, key_token.str);
+            // if (existing_elem_index >= 0) {
+            //     Ini_Elem *elem = &current_section->elems[existing_elem_index];
+            //     fprintf(stderr, TZ_POS_FMT": Element `"SV_FMT"."SV_FMT"` already exist. Replacing value.\n", TZ_TOKEN_POS_ARG(&t, file_name), SV_ARG(current_section_name), SV_ARG(elem->key));
+            //     // TODO: Make sv_resize function to do this stuff
+            //     String_View new_value = {0};
+            //     new_value.data = allocator_resize(allocator, (void*)elem->value.data, value.count, elem->value.count);
+            //     new_value.count = value.count;
+            //     memcpy((void*)new_value.data, value.data, value.count);
+            //     elem->value = new_value;
+            //     assert(elem->value.data != NULL);
+            // } else {
+            //     Ini_Elem new_elem = {0};
+            //     new_elem.key = sv_clone(key_token.str, allocator);
+            //     assert(new_elem.key.data != NULL);
+            //     new_elem.value = sv_clone(value, allocator);
+            //     assert(new_elem.value.data != NULL);
+            //     da_append(current_section, &new_elem);
+            // }
+        } else {
+            fprintf(stderr, TZ_POS_FMT": Expected identifier as key or section header.\n", TZ_TOKEN_POS_ARG(&t, file_name));
+            tz_print_token_position(stderr, &t);
+            return false;
         }
     }
 

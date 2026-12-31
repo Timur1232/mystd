@@ -143,6 +143,8 @@ bool run_test(Test_Opt opt)
     }
     if (opt.build.release) {
         nob_cmd_append(&cmd, "-O3");
+    } else {
+        nob_cmd_append(&cmd, "-ggdb");
     }
 
     if (!nob_cmd_run(&cmd)) return false;

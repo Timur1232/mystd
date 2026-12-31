@@ -8,6 +8,22 @@
 #include "strings.h"
 #include "ints.h"
 
+
+typedef enum {
+    Ini_Value_Type_String,
+    Ini_Value_Type_Int,
+    Ini_Value_Type_Float,
+} Ini_Value_Type;
+
+typedef struct {
+    Ini_Value_Type type;
+    union {
+        String_View string;
+        int integer;
+        float _float;
+    } variant;
+} Ini_Value;
+
 typedef struct {
     String_View key;
     String_View value;
